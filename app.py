@@ -220,11 +220,11 @@ GAME_HTML = r"""
   }
 
   .piece-svg {
-    width: 84%;
-    height: 84%;
+    width: 88%;
+    height: 88%;
     z-index: 2;
     pointer-events: none;
-    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+    filter: drop-shadow(0 2.5px 2px rgba(0, 0, 0, 0.38));
   }
 
   /* TERFİ & OYUN SONU */
@@ -297,20 +297,69 @@ GAME_HTML = r"""
   </div>
 
 <script>
-  // --- BAĞIMSIZ SVG TAŞ ÇİZİMLERİ ---
+  // --- KLASİK SATRANÇ TAŞI SVG ÇİZİMLERİ ---
   function pieceSvg(p) {
     const isWhite = p === p.toUpperCase();
     const fill = isWhite ? "#f8fafc" : "#1e293b";
-    const stroke = isWhite ? "#334155" : "#0f172a";
-    const accent = isWhite ? "#cbd5e1" : "#475569";
+    const shade = isWhite ? "#dde5ef" : "#0f172a";
+    const stroke = isWhite ? "#273244" : "#090d16";
+    const inner = isWhite ? "#64748b" : "#94a3b8";
     const t = p.toLowerCase();
 
-    if (t === "p") return `<svg class="piece-svg" viewBox="0 0 45 45"><circle cx="22.5" cy="13.5" r="6" fill="${fill}" stroke="${stroke}" stroke-width="2.1"/><path d="M13 36 C14 27, 17.5 22, 22.5 22 C27.5 22, 31 27, 32 36 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linejoin="round"/><rect x="10" y="35.5" width="25" height="4" rx="2" fill="${accent}" stroke="${stroke}" stroke-width="1.8"/></svg>`;
-    if (t === "r") return `<svg class="piece-svg" viewBox="0 0 45 45"><path d="M12 11 H16 V15 H20.5 V11 H24.5 V15 H29 V11 H33 V19 L29.5 22 V35 H15.5 V22 L12 19 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linejoin="round"/><rect x="10" y="35" width="25" height="4.5" rx="2" fill="${accent}" stroke="${stroke}" stroke-width="1.8"/></svg>`;
-    if (t === "n") return `<svg class="piece-svg" viewBox="0 0 45 45"><path d="M14 35 C14 25, 17 19, 23 15 L20 10 L26 9 C32 10, 35 16, 33 23 C31.5 27, 28 29, 28 35 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linejoin="round"/><circle cx="25" cy="14" r="1.6" fill="${stroke}"/><rect x="11" y="35" width="23" height="4.5" rx="2" fill="${accent}" stroke="${stroke}" stroke-width="1.8"/></svg>`;
-    if (t === "b") return `<svg class="piece-svg" viewBox="0 0 45 45"><path d="M22.5 8 C17 14, 14 20, 15.5 27 C16.5 31, 18 33, 17 35 H28 C27 33, 28.5 31, 29.5 27 C31 20, 28 14, 22.5 8 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linejoin="round"/><circle cx="22.5" cy="7.5" r="2.1" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/><line x1="19" y1="21" x2="26" y2="21" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/><rect x="11" y="35" width="23" height="4.5" rx="2" fill="${accent}" stroke="${stroke}" stroke-width="1.8"/></svg>`;
-    if (t === "q") return `<svg class="piece-svg" viewBox="0 0 45 45"><path d="M11 15 L16 25 L22.5 12 L29 25 L34 15 L31 35 H14 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linejoin="round"/><circle cx="11" cy="13.5" r="2" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/><circle cx="22.5" cy="10.5" r="2.2" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/><circle cx="34" cy="13.5" r="2" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/><rect x="11" y="35" width="23" height="4.5" rx="2" fill="${accent}" stroke="${stroke}" stroke-width="1.8"/></svg>`;
-    return `<svg class="piece-svg" viewBox="0 0 45 45"><line x1="22.5" y1="6" x2="22.5" y2="14" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round"/><line x1="18.5" y1="10" x2="26.5" y2="10" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round"/><path d="M14 35 C12 27, 13 18, 22.5 16 C32 18, 33 27, 31 35 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linejoin="round"/><rect x="11" y="35" width="23" height="4.5" rx="2" fill="${accent}" stroke="${stroke}" stroke-width="1.8"/></svg>`;
+    if (t === "p") {
+      return `<svg class="piece-svg" viewBox="0 0 45 45">
+        <circle cx="22.5" cy="12.5" r="5.6" fill="${fill}" stroke="${stroke}" stroke-width="2.1"/>
+        <path d="M17.5 19.5 H27.5" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/>
+        <path d="M13.5 34.5 C14.5 27.5, 17.5 22.5, 22.5 22.5 C27.5 22.5, 30.5 27.5, 31.5 34.5 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linejoin="round"/>
+        <path d="M15.5 34.5 C16.5 29.5, 18.5 25.5, 22.5 25.5" fill="none" stroke="${shade}" stroke-width="1.6" stroke-linecap="round"/>
+        <rect x="9.5" y="34.5" width="26" height="4.5" rx="2.2" fill="${shade}" stroke="${stroke}" stroke-width="1.9"/>
+      </svg>`;
+    }
+    if (t === "r") {
+      return `<svg class="piece-svg" viewBox="0 0 45 45">
+        <path d="M11 10.5 H15.5 V14.5 H20.2 V10.5 H24.8 V14.5 H29.5 V10.5 H34 V18.5 L30 21.5 V34.5 H15 V21.5 L11 18.5 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linejoin="round"/>
+        <line x1="15" y1="21.5" x2="30" y2="21.5" stroke="${inner}" stroke-width="1.5"/>
+        <line x1="15.5" y1="31" x2="29.5" y2="31" stroke="${inner}" stroke-width="1.5"/>
+        <rect x="9.5" y="34.5" width="26" height="4.5" rx="2.2" fill="${shade}" stroke="${stroke}" stroke-width="1.9"/>
+      </svg>`;
+    }
+    if (t === "n") {
+      return `<svg class="piece-svg" viewBox="0 0 45 45">
+        <path d="M22 8.5 L24.5 5.5 L26.5 8.8 C32.5 9.8, 35.5 15.8, 33.5 22.5 C32 27.2, 28.5 29.8, 28.5 34.5 H13.5 C13.5 25.5, 16.5 19.5, 21.5 15.5 L16 17.5 C14.2 18.2, 12.2 16.8, 12.8 14.8 C13.5 12.5, 17.5 10.2, 22 8.5 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linejoin="round"/>
+        <circle cx="25.2" cy="13.2" r="1.5" fill="${stroke}"/>
+        <path d="M27.5 11.5 C30.5 14.5, 31 20.5, 27.5 27.5" fill="none" stroke="${inner}" stroke-width="1.5" stroke-linecap="round"/>
+        <rect x="10" y="34.5" width="25" height="4.5" rx="2.2" fill="${shade}" stroke="${stroke}" stroke-width="1.9"/>
+      </svg>`;
+    }
+    if (t === "b") {
+      return `<svg class="piece-svg" viewBox="0 0 45 45">
+        <circle cx="22.5" cy="7.2" r="2.2" fill="${fill}" stroke="${stroke}" stroke-width="1.9"/>
+        <path d="M22.5 9.8 C17 15, 14 20.5, 15.5 27.5 C16.3 31, 17.5 32.8, 16.5 34.5 H28.5 C27.5 32.8, 28.7 31, 29.5 27.5 C31 20.5, 28 15, 22.5 9.8 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linejoin="round"/>
+        <path d="M19 18.5 L26 23.5 M26 18.5 L19 23.5" stroke="${inner}" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="16" y1="30.5" x2="29" y2="30.5" stroke="${inner}" stroke-width="1.5"/>
+        <rect x="10" y="34.5" width="25" height="4.5" rx="2.2" fill="${shade}" stroke="${stroke}" stroke-width="1.9"/>
+      </svg>`;
+    }
+    if (t === "q") {
+      return `<svg class="piece-svg" viewBox="0 0 45 45">
+        <path d="M10.5 15 L15.5 25.5 L18.8 13.5 L22.5 25 L26.2 13.5 L29.5 25.5 L34.5 15 L31 34.5 H14 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linejoin="round"/>
+        <circle cx="10.2" cy="13" r="2" fill="${fill}" stroke="${stroke}" stroke-width="1.7"/>
+        <circle cx="18.8" cy="11.2" r="2" fill="${fill}" stroke="${stroke}" stroke-width="1.7"/>
+        <circle cx="22.5" cy="9.2" r="2.2" fill="${fill}" stroke="${stroke}" stroke-width="1.7"/>
+        <circle cx="26.2" cy="11.2" r="2" fill="${fill}" stroke="${stroke}" stroke-width="1.7"/>
+        <circle cx="34.8" cy="13" r="2" fill="${fill}" stroke="${stroke}" stroke-width="1.7"/>
+        <line x1="14.5" y1="31" x2="30.5" y2="31" stroke="${inner}" stroke-width="1.5"/>
+        <rect x="10" y="34.5" width="25" height="4.5" rx="2.2" fill="${shade}" stroke="${stroke}" stroke-width="1.9"/>
+      </svg>`;
+    }
+    return `<svg class="piece-svg" viewBox="0 0 45 45">
+      <line x1="22.5" y1="5.2" x2="22.5" y2="14.5" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="18.2" y1="9.2" x2="26.8" y2="9.2" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M13.5 34.5 C11.5 27, 12.5 17.5, 22.5 15.5 C32.5 17.5, 33.5 27, 31.5 34.5 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M22.5 15.5 V34.5" stroke="${inner}" stroke-width="1.5"/>
+      <line x1="14" y1="31" x2="31" y2="31" stroke="${inner}" stroke-width="1.5"/>
+      <rect x="10" y="34.5" width="25" height="4.5" rx="2.2" fill="${shade}" stroke="${stroke}" stroke-width="1.9"/>
+    </svg>`;
   }
 
   // --- SES EFEKTLERİ ---
@@ -344,7 +393,7 @@ GAME_HTML = r"""
     } catch (e) {}
   }
 
-  // --- OYUN DURUMU VE SATRANÇ MOTORU (TAMAMI TARAYICIDA, SIFIR YENİLEME) ---
+  // --- OYUN DURUMU VE SATRANÇ MOTORU ---
   let playerColor = 'w';
   let board = [];
   let turn = 'w';
@@ -530,7 +579,6 @@ GAME_HTML = r"""
     return generatePseudoMoves(b, color, cr).filter(m => !inCheck(applyMoveRaw(b, m, 'q'), color));
   }
 
-  // --- YITEX YAPAY ZEKA (MINIMAX + ALPHA-BETA) ---
   const PVAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
   function evaluateBoard(b) {
     let score = 0;
@@ -590,7 +638,6 @@ GAME_HTML = r"""
       let bestScore = maximizing ? -Infinity : Infinity;
       let bestMove = moves[0];
 
-      // Hamleleri hafif karıştırıp doğal oynat
       moves.sort(() => Math.random() - 0.5);
       for (const m of moves) {
         const val = minimax(applyMoveRaw(board, m, 'q'), 2, -Infinity, Infinity, !maximizing);
@@ -657,7 +704,6 @@ GAME_HTML = r"""
     return false;
   }
 
-  // --- ARAYÜZ ETKİLEŞİMLERİ ---
   function selectColor(c) {
     playerColor = c;
     document.getElementById("pickWhite").classList.toggle("selected", c === 'w');
@@ -781,3 +827,4 @@ GAME_HTML = r"""
 """
 
 components.html(GAME_HTML, height=620, scrolling=False)
+
