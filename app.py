@@ -69,6 +69,8 @@ if "sound_event" not in st.session_state:
   st.session_state.sound_event = "none"
 if "bot_error" not in st.session_state:
   st.session_state.bot_error = ""
+if "pending_uci" not in st.session_state:
+  st.session_state.pending_uci = ""
 
 
 def play_bot_move(board: chess.Board, player_is_white: bool):
@@ -161,6 +163,7 @@ if not st.session_state.started:
     st.session_state.board = chess.Board()
     st.session_state.last_uci = ""
     st.session_state.bot_error = ""
+    st.session_state.pending_uci = ""
     st.session_state.sound_event = "move"
     st.session_state.started = True
 
@@ -174,6 +177,32 @@ else:
   user_turn = (board.turn == chess.WHITE) if player_is_white else (
       board.turn == chess.BLACK
   )
+
+  # URL sorgu parametresi ile gelen hamleyi işle
+  q_move = st.query_params.get("move", "")
+  if q_move and user_turn and not board.is_game_over():
+    try:
+      mv = chess.Move.from_uci(q_move.strip().lower())
+      if mv in board.legal_moves:
+        is_cap = board.is_capture(mv)
+        board.push(mv)
+        st.session_state.last_uci = mv.uci()
+        if board.is_game_over():
+          st.session_state.sound_event = "end"
+        elif board.is_check():
+          st.session_state.sound_event = "check"
+        elif is_cap:
+          st.session_state.sound_event = "capture"
+        else:
+          st.session_state.sound_event = "move"
+        play_bot_move(board, player_is_white=player_is_white)
+    except ValueError:
+      pass
+    finally:
+      st.query_params.clear()
+      st.rerun()
+  elif q_move:
+    st.query_params.clear()
 
   if st.session_state.bot_error:
     st.error(st.session_state.bot_error)
@@ -495,6 +524,14 @@ else:
           state.userTurn = false;
           playSound(captured ? "capture" : "move");
           render("YITEX düşünüyor...");
+
+          try {{
+            const url = new URL(window.parent.location.href);
+            url.searchParams.set("move", uci);
+            window.parent.location.assign(url.toString());
+          }} catch (e) {{
+            window.location.href = "?move=" + encodeURIComponent(uci);
+          }}
         }}
 
         function onTap(sq) {{
@@ -594,5 +631,7 @@ else:
     st.session_state.board = chess.Board()
     st.session_state.last_uci = ""
     st.session_state.bot_error = ""
+    st.session_state.pending_uci = ""
     st.session_state.sound_event = "none"
+    st.query_params.clear()
     st.rerun()
