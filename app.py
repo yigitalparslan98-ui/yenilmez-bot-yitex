@@ -1,4 +1,4 @@
-import base64
+import json
 import chess
 from engine import YitexChessEngine
 import streamlit as st
@@ -39,165 +39,23 @@ st.markdown(
         color: #8b95a5;
         letter-spacing: 0.6px;
     }
-    .status-line {
-        text-align: center;
-        font-size: 0.95rem;
-        color: #cbd5e1;
-        margin-bottom: 0.6rem;
-        min-height: 24px;
-    }
-    .board-grid {
-        display: grid;
-        grid-template-columns: repeat(8, 1fr);
-        width: 100%;
-        max-width: 448px;
-        aspect-ratio: 1 / 1;
-        margin: 0 auto 0.9rem auto;
-        border-radius: 12px;
-        overflow: hidden;
-        border: 1px solid #283042;
-        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.7);
-    }
-    .sq-cell {
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .sq-light { background-color: #d6dbe2; }
-    .sq-dark  { background-color: #4f5b6b; }
-    .sq-last-light { background-color: #b7d3e8; }
-    .sq-last-dark  { background-color: #356080; }
-    .sq-selected   { background-color: #7ab8d9 !important; }
-    .sq-dot::after {
-        content: "";
-        position: absolute;
-        width: 28%;
-        height: 28%;
-        border-radius: 50%;
-        background: rgba(15, 23, 42, 0.45);
-        z-index: 3;
-    }
-    .sq-capture::after {
-        content: "";
-        position: absolute;
-        width: 82%;
-        height: 82%;
-        border-radius: 50%;
-        border: 4px solid rgba(15, 23, 42, 0.45);
-        background: transparent;
-        z-index: 3;
-    }
-    .piece-img {
-        width: 84%;
-        height: 84%;
-        object-fit: contain;
-        z-index: 2;
-        filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
-    }
-    .end-card {
-        text-align: center;
-        background: #12161f;
-        border: 1px solid #262d3d;
-        border-radius: 14px;
-        padding: 1.1rem;
-        margin: 0.7rem 0 0.9rem 0;
-    }
-    .end-title {
-        font-size: 1.4rem;
-        font-weight: 700;
-        margin-bottom: 0.3rem;
-        color: #f1f5f9;
-    }
-    .end-sub {
-        font-size: 0.9rem;
-        color: #94a3b8;
-    }
     div.stButton > button {
         width: 100%;
         background-color: #141821;
         color: #e2e8f0;
         border: 1px solid #283042;
         border-radius: 10px;
-        padding: 0.58rem 0.85rem;
+        padding: 0.6rem 0.85rem;
         font-weight: 600;
-        transition: all 0.12s ease;
     }
     div.stButton > button:hover {
         background-color: #1c2230;
         border-color: #64748b;
     }
-    div[data-testid="stHorizontalBlock"] div.stButton > button {
-        height: 44px;
-        padding: 0 !important;
-        margin: 0 !important;
-        border-radius: 6px;
-        font-size: 0.88rem;
-        font-weight: 600;
-        line-height: 1;
-    }
     </style>
     """,
     unsafe_allow_html=True,
 )
-
-
-def make_piece_data_uri(piece_type: str, is_white: bool) -> str:
-  """Her satranç taşı için bağımsız, yumuşak hatlı SVG üretir."""
-  fill = "#f8fafc" if is_white else "#1e293b"
-  stroke = "#334155" if is_white else "#0f172a"
-  accent = "#cbd5e1" if is_white else "#475569"
-
-  shapes = {
-      "p": (
-          f'<circle cx="22.5" cy="13.5" r="6" fill="{fill}" stroke="{stroke}" stroke-width="2.1"/>'
-          f'<path d="M13 36 C14 27, 17.5 22, 22.5 22 C27.5 22, 31 27, 32 36 Z" fill="{fill}" stroke="{stroke}" stroke-width="2.1" stroke-linejoin="round"/>'
-          f'<rect x="10" y="35.5" width="25" height="4" rx="2" fill="{accent}" stroke="{stroke}" stroke-width="1.8"/>'
-      ),
-      "r": (
-          f'<path d="M12 11 H16 V15 H20.5 V11 H24.5 V15 H29 V11 H33 V19 L29.5 22 V35 H15.5 V22 L12 19 Z" fill="{fill}" stroke="{stroke}" stroke-width="2.1" stroke-linejoin="round"/>'
-          f'<rect x="10" y="35" width="25" height="4.5" rx="2" fill="{accent}" stroke="{stroke}" stroke-width="1.8"/>'
-      ),
-      "n": (
-          f'<path d="M14 35 C14 25, 17 19, 23 15 L20 10 L26 9 C32 10, 35 16, 33 23 C31.5 27, 28 29, 28 35 Z" fill="{fill}" stroke="{stroke}" stroke-width="2.1" stroke-linejoin="round"/>'
-          f'<circle cx="25" cy="14" r="1.6" fill="{stroke}"/>'
-          f'<rect x="11" y="35" width="23" height="4.5" rx="2" fill="{accent}" stroke="{stroke}" stroke-width="1.8"/>'
-      ),
-      "b": (
-          f'<path d="M22.5 8 C17 14, 14 20, 15.5 27 C16.5 31, 18 33, 17 35 H28 C27 33, 28.5 31, 29.5 27 C31 20, 28 14, 22.5 8 Z" fill="{fill}" stroke="{stroke}" stroke-width="2.1" stroke-linejoin="round"/>'
-          f'<circle cx="22.5" cy="7.5" r="2.1" fill="{fill}" stroke="{stroke}" stroke-width="1.8"/>'
-          f'<line x1="19" y1="21" x2="26" y2="21" stroke="{stroke}" stroke-width="2" stroke-linecap="round"/>'
-          f'<rect x="11" y="35" width="23" height="4.5" rx="2" fill="{accent}" stroke="{stroke}" stroke-width="1.8"/>'
-      ),
-      "q": (
-          f'<path d="M11 15 L16 25 L22.5 12 L29 25 L34 15 L31 35 H14 Z" fill="{fill}" stroke="{stroke}" stroke-width="2.1" stroke-linejoin="round"/>'
-          f'<circle cx="11" cy="13.5" r="2" fill="{fill}" stroke="{stroke}" stroke-width="1.6"/>'
-          f'<circle cx="22.5" cy="10.5" r="2.2" fill="{fill}" stroke="{stroke}" stroke-width="1.6"/>'
-          f'<circle cx="34" cy="13.5" r="2" fill="{fill}" stroke="{stroke}" stroke-width="1.6"/>'
-          f'<rect x="11" y="35" width="23" height="4.5" rx="2" fill="{accent}" stroke="{stroke}" stroke-width="1.8"/>'
-      ),
-      "k": (
-          f'<line x1="22.5" y1="6" x2="22.5" y2="14" stroke="{stroke}" stroke-width="2.4" stroke-linecap="round"/>'
-          f'<line x1="18.5" y1="10" x2="26.5" y2="10" stroke="{stroke}" stroke-width="2.4" stroke-linecap="round"/>'
-          f'<path d="M14 35 C12 27, 13 18, 22.5 16 C32 18, 33 27, 31 35 Z" fill="{fill}" stroke="{stroke}" stroke-width="2.1" stroke-linejoin="round"/>'
-          f'<rect x="11" y="35" width="23" height="4.5" rx="2" fill="{accent}" stroke="{stroke}" stroke-width="1.8"/>'
-      ),
-  }
-
-  svg = (
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">'
-      f"{shapes[piece_type]}"
-      "</svg>"
-  )
-  b64 = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
-  return f"data:image/svg+xml;base64,{b64}"
-
-
-# 12 taşın her biri bağımsız SVG olarak hazırlanır
-PIECE_URIS = {
-    sym: make_piece_data_uri(sym.lower(), is_white=sym.isupper())
-    for sym in ["P", "N", "B", "R", "Q", "K", "p", "n", "b", "r", "q", "k"]
-}
 
 if "started" not in st.session_state:
   st.session_state.started = False
@@ -205,69 +63,15 @@ if "player_color" not in st.session_state:
   st.session_state.player_color = "white"
 if "board" not in st.session_state:
   st.session_state.board = chess.Board()
-if "selected_from" not in st.session_state:
-  st.session_state.selected_from = None
-if "pending_promo" not in st.session_state:
-  st.session_state.pending_promo = None
-if "last_move" not in st.session_state:
-  st.session_state.last_move = None
+if "last_uci" not in st.session_state:
+  st.session_state.last_uci = ""
 if "sound_event" not in st.session_state:
   st.session_state.sound_event = "none"
 if "bot_error" not in st.session_state:
   st.session_state.bot_error = ""
 
 
-def play_soft_sound(event_type: str):
-  if not event_type or event_type == "none":
-    return
-  sound_html = f"""
-    <script>
-      (function() {{
-        try {{
-          const ctx = new (window.AudioContext || window.webkitAudioContext)();
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          const now = ctx.currentTime;
-          const ev = "{event_type}";
-
-          if (ev === "capture") {{
-            osc.type = "triangle";
-            osc.frequency.setValueAtTime(240, now);
-            osc.frequency.exponentialRampToValueAtTime(115, now + 0.09);
-            gain.gain.setValueAtTime(0.06, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-            osc.start(now); osc.stop(now + 0.095);
-          }} else if (ev === "check") {{
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(500, now);
-            osc.frequency.setValueAtTime(640, now + 0.06);
-            gain.gain.setValueAtTime(0.05, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-            osc.start(now); osc.stop(now + 0.145);
-          }} else if (ev === "end") {{
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(420, now);
-            osc.frequency.setValueAtTime(310, now + 0.14);
-            gain.gain.setValueAtTime(0.05, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-            osc.start(now); osc.stop(now + 0.26);
-          }} else {{
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(360, now);
-            gain.gain.setValueAtTime(0.04, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-            osc.start(now); osc.stop(now + 0.06);
-          }}
-        }} catch (e) {{}}
-      }})();
-    </script>
-    """
-  components.html(sound_html, height=0, width=0)
-
-
-def run_bot_turn(board: chess.Board, player_is_white: bool):
+def play_bot_move(board: chess.Board, player_is_white: bool):
   st.session_state.bot_error = ""
   bot_turn = (board.turn == chess.BLACK) if player_is_white else (
       board.turn == chess.WHITE
@@ -279,14 +83,14 @@ def run_bot_turn(board: chess.Board, player_is_white: bool):
     bot = YitexChessEngine(skill_level=20, movetime=0.15)
     bot_move, _ = bot.get_best_move(board)
     if bot_move and bot_move in board.legal_moves:
-      is_capture = board.is_capture(bot_move)
+      is_cap = board.is_capture(bot_move)
       board.push(bot_move)
-      st.session_state.last_move = bot_move
+      st.session_state.last_uci = bot_move.uci()
       if board.is_game_over():
         st.session_state.sound_event = "end"
       elif board.is_check():
         st.session_state.sound_event = "check"
-      elif is_capture:
+      elif is_cap:
         st.session_state.sound_event = "capture"
       else:
         st.session_state.sound_event = "move"
@@ -294,85 +98,38 @@ def run_bot_turn(board: chess.Board, player_is_white: bool):
     st.session_state.bot_error = f"Stockfish bağlantı hatası: {exc}"
 
 
-def commit_user_move(board: chess.Board, move: chess.Move, player_is_white: bool):
-  is_capture = board.is_capture(move)
-  board.push(move)
-  st.session_state.last_move = move
-  st.session_state.selected_from = None
-  st.session_state.pending_promo = None
-
-  if board.is_game_over():
-    st.session_state.sound_event = "end"
-  elif board.is_check():
-    st.session_state.sound_event = "check"
-  elif is_capture:
-    st.session_state.sound_event = "capture"
-  else:
-    st.session_state.sound_event = "move"
-
-  run_bot_turn(board, player_is_white=player_is_white)
+def build_legal_moves_data(
+    board: chess.Board, player_is_white: bool
+) -> dict[str, list[str]]:
+  user_turn = (board.turn == chess.WHITE) if player_is_white else (
+      board.turn == chess.BLACK
+  )
+  legals: dict[str, list[str]] = {}
+  if board.is_game_over() or not user_turn:
+    return legals
+  for m in board.legal_moves:
+    src = chess.square_name(m.from_square)
+    uci_str = m.uci()
+    if uci_str not in legals.get(src, []):
+      legals.setdefault(src, []).append(uci_str)
+  return legals
 
 
-def get_game_end_info(board: chess.Board, player_is_white: bool) -> tuple[str, str]:
+def get_end_banner(
+    board: chess.Board, player_is_white: bool
+) -> tuple[str, str]:
   outcome = board.outcome()
-  result = board.result()
+  res = board.result()
   if outcome is None or outcome.winner is None:
-    return "Berabere", f"Sonuç: {result}"
-
-  player_won = (outcome.winner == chess.WHITE) if player_is_white else (
+    return "Berabere", f"Sonuç: {res}"
+  won = (outcome.winner == chess.WHITE) if player_is_white else (
       outcome.winner == chess.BLACK
   )
-  if player_won:
-    return "Kazandın!", f"Sonuç: {result}"
-  return "Yenildin", f"YITEX oyunu kazandı • Sonuç: {result}"
+  if won:
+    return "Kazandın!", f"Sonuç: {res}"
+  return "Yenildin", f"YITEX oyunu kazandı • Sonuç: {res}"
 
 
-def render_independent_board(
-    board: chess.Board,
-    orientation: chess.Color,
-    last_move: chess.Move | None,
-    selected_sq: int | None,
-    target_squares: set[int],
-):
-  ranks = (
-      list(range(7, -1, -1)) if orientation == chess.WHITE else list(range(8))
-  )
-  files = list(range(8)) if orientation == chess.WHITE else list(range(7, -1, -1))
-
-  last_set = set()
-  if last_move is not None:
-    last_set.add(last_move.from_square)
-    last_set.add(last_move.to_square)
-
-  cells_html = []
-  for r in ranks:
-    for f in files:
-      sq = chess.square(f, r)
-      is_light = (r + f) % 2 == 1
-      if sq in last_set:
-        cls = "sq-cell sq-last-light" if is_light else "sq-cell sq-last-dark"
-      else:
-        cls = "sq-cell sq-light" if is_light else "sq-cell sq-dark"
-
-      if sq == selected_sq:
-        cls += " sq-selected"
-
-      piece = board.piece_at(sq)
-      if sq in target_squares:
-        cls += " sq-capture" if piece is not None else " sq-dot"
-
-      img_html = ""
-      if piece is not None:
-        uri = PIECE_URIS[piece.symbol()]
-        img_html = f'<img class="piece-img" src="{uri}" alt="{piece.symbol()}"/>'
-
-      cells_html.append(f'<div class="{cls}">{img_html}</div>')
-
-  board_html = f'<div class="board-grid">{"".join(cells_html)}</div>'
-  st.markdown(board_html, unsafe_allow_html=True)
-
-
-# 1) GİRİŞ EKRANI
 if not st.session_state.started:
   st.markdown(
       """
@@ -402,151 +159,440 @@ if not st.session_state.started:
 
   if st.button("Oyuna Başla", use_container_width=True):
     st.session_state.board = chess.Board()
-    st.session_state.selected_from = None
-    st.session_state.pending_promo = None
-    st.session_state.last_move = None
+    st.session_state.last_uci = ""
     st.session_state.bot_error = ""
-    st.session_state.started = True
     st.session_state.sound_event = "move"
+    st.session_state.started = True
 
     if st.session_state.player_color == "black":
-      run_bot_turn(st.session_state.board, player_is_white=False)
+      play_bot_move(st.session_state.board, player_is_white=False)
     st.rerun()
 
-# 2) OYUN EKRANI
 else:
   board: chess.Board = st.session_state.board
   player_is_white = st.session_state.player_color == "white"
-  orientation = chess.WHITE if player_is_white else chess.BLACK
   user_turn = (board.turn == chess.WHITE) if player_is_white else (
       board.turn == chess.BLACK
   )
 
-  if st.session_state.sound_event != "none":
-    play_soft_sound(st.session_state.sound_event)
-    st.session_state.sound_event = "none"
-
   if st.session_state.bot_error:
     st.error(st.session_state.bot_error)
 
-  if board.is_game_over():
-    status_msg = ""
-  elif board.is_check():
-    status_msg = "Şah! • Sıra sende" if user_turn else "Şah! • YITEX düşünüyor..."
-  else:
-    status_msg = "Sıra sende" if user_turn else "YITEX hamle yapıyor..."
+  pieces: dict[str, str] = {}
+  for sq in chess.SQUARES:
+    p = board.piece_at(sq)
+    if p:
+      pieces[chess.square_name(sq)] = p.symbol()
 
-  if status_msg:
-    st.markdown(
-        f'<div class="status-line">{status_msg}</div>', unsafe_allow_html=True
-    )
-
-  movable_from = (
-      {m.from_square for m in board.legal_moves}
-      if (user_turn and not board.is_game_over())
-      else set()
-  )
-  target_moves_by_to: dict[int, list[chess.Move]] = {}
-  if (
-      user_turn
-      and not board.is_game_over()
-      and st.session_state.selected_from is not None
-  ):
-    for m in board.legal_moves:
-      if m.from_square == st.session_state.selected_from:
-        target_moves_by_to.setdefault(m.to_square, []).append(m)
-
-  # Bağımsız SVG taşlı ve koyu-açık kareli satranç tahtası
-  render_independent_board(
-      board=board,
-      orientation=orientation,
-      last_move=st.session_state.last_move,
-      selected_sq=st.session_state.selected_from,
-      target_squares=set(target_moves_by_to.keys()),
+  end_title, end_sub = (
+      get_end_banner(board, player_is_white=player_is_white)
+      if board.is_game_over()
+      else ("", "")
   )
 
-  if board.is_game_over():
-    end_title, end_sub = get_game_end_info(board, player_is_white=player_is_white)
-    st.markdown(
-        f"""
-        <div class="end-card">
-          <div class="end-title">{end_title}</div>
-          <div class="end-sub">{end_sub}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+  payload = {
+      "pieces": pieces,
+      "legalMovesByFrom": build_legal_moves_data(board, player_is_white),
+      "orientation": st.session_state.player_color,
+      "lastMove": st.session_state.last_uci,
+      "soundEvent": st.session_state.sound_event,
+      "gameOver": board.is_game_over(),
+      "endTitle": end_title,
+      "endSub": end_sub,
+      "isCheck": board.is_check(),
+      "userTurn": bool(user_turn and not board.is_game_over()),
+  }
+  st.session_state.sound_event = "none"
 
-  elif st.session_state.pending_promo is not None and user_turn:
-    from_sq, to_sq = st.session_state.pending_promo
-    st.markdown(
-        '<div class="status-line">Piyon terfisi — hangi taşa dönüşsün?</div>',
-        unsafe_allow_html=True,
-    )
-    promo_options = [
-        ("♛ Vezir", chess.QUEEN),
-        ("♜ Kale", chess.ROOK),
-        ("♝ Fil", chess.BISHOP),
-        ("♞ At", chess.KNIGHT),
-    ]
-    p_cols = st.columns(4)
-    for idx, (p_label, p_piece) in enumerate(promo_options):
-      if p_cols[idx].button(p_label, key=f"promo_{p_piece}", use_container_width=True):
-        promo_move = chess.Move(from_sq, to_sq, promotion=p_piece)
-        if promo_move in board.legal_moves:
-          commit_user_move(board, promo_move, player_is_white=player_is_white)
-          st.rerun()
+  html_board = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+      * {{ box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }}
+      html, body {{
+        margin: 0;
+        padding: 0;
+        background: #0b0d11;
+        color: #e2e8f0;
+        font-family: system-ui, -apple-system, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }}
+      .status {{
+        font-size: 0.95rem;
+        color: #cbd5e1;
+        margin-bottom: 10px;
+        min-height: 22px;
+        text-align: center;
+      }}
+      .board-wrap {{
+        position: relative;
+        width: min(92vw, 448px);
+        height: min(92vw, 448px);
+        aspect-ratio: 1 / 1;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid #283042;
+        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.75);
+      }}
+      .board {{
+        width: 100%;
+        height: 100%;
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        grid-template-rows: repeat(8, minmax(0, 1fr));
+      }}
+      .sq {{
+        width: 100%;
+        height: 100%;
+        aspect-ratio: 1 / 1;
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }}
+      .light {{ background-color: #d6dbe2; }}
+      .dark  {{ background-color: #4f5b6b; }}
+      .sq.last-from {{ background-color: rgba(125, 211, 252, 0.35); }}
+      .sq.last-to   {{ background-color: rgba(56, 189, 248, 0.48); }}
+      .sq.selected {{ background-color: rgba(125, 211, 252, 0.68) !important; }}
+      .sq.dot::after {{
+        content: "";
+        position: absolute;
+        width: 28%;
+        height: 28%;
+        border-radius: 50%;
+        background: rgba(15, 23, 42, 0.45);
+        z-index: 3;
+        pointer-events: none;
+      }}
+      .sq.dot.has-enemy::after {{
+        width: 82%;
+        height: 82%;
+        background: transparent;
+        border: 4px solid rgba(15, 23, 42, 0.45);
+        border-radius: 50%;
+      }}
+      .piece-svg {{
+        width: 84%;
+        height: 84%;
+        z-index: 2;
+        pointer-events: none;
+        filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+      }}
+      .promo-bar {{
+        margin-top: 12px;
+        display: none;
+        gap: 8px;
+        width: min(92vw, 448px);
+        justify-content: center;
+      }}
+      .promo-bar.show {{
+        display: flex;
+      }}
+      .promo-btn {{
+        flex: 1;
+        background: #141821;
+        color: #f1f5f9;
+        border: 1px solid #334155;
+        border-radius: 9px;
+        padding: 8px 6px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+      }}
+      .promo-btn:hover {{
+        background: #1e2534;
+        border-color: #94a3b8;
+      }}
+      .end-box {{
+        margin-top: 12px;
+        width: min(92vw, 448px);
+        background: #12161f;
+        border: 1px solid #283042;
+        border-radius: 12px;
+        padding: 14px;
+        text-align: center;
+        display: none;
+      }}
+      .end-box.show {{
+        display: block;
+      }}
+      .end-title {{
+        font-size: 1.35rem;
+        font-weight: 700;
+        color: #f8fafc;
+        margin-bottom: 4px;
+      }}
+      .end-sub {{
+        font-size: 0.88rem;
+        color: #94a3b8;
+      }}
+    </style>
+    </head>
+    <body>
+      <div id="status" class="status"></div>
+      <div class="board-wrap">
+        <div id="board" class="board"></div>
+      </div>
 
-  elif user_turn:
-    ranks = (
-        list(range(7, -1, -1)) if orientation == chess.WHITE else list(range(8))
-    )
-    files = list(range(8)) if orientation == chess.WHITE else list(range(7, -1, -1))
+      <div id="promoBar" class="promo-bar">
+        <button class="promo-btn" onclick="choosePromo('q')">♛ Vezir</button>
+        <button class="promo-btn" onclick="choosePromo('r')">♜ Kale</button>
+        <button class="promo-btn" onclick="choosePromo('b')">♝ Fil</button>
+        <button class="promo-btn" onclick="choosePromo('n')">♞ At</button>
+      </div>
 
-    for r in ranks:
-      row_cols = st.columns(8, gap="small")
-      for c_idx, f in enumerate(files):
-        sq = chess.square(f, r)
-        sq_name = chess.square_name(sq).upper()
+      <div id="endBox" class="end-box">
+        <div id="endTitle" class="end-title"></div>
+        <div id="endSub" class="end-sub"></div>
+      </div>
 
-        if st.session_state.selected_from == sq:
-          cell_label = f"[{sq_name}]"
-        elif sq in target_moves_by_to:
-          cell_label = f"• {sq_name}"
-        else:
-          cell_label = sq_name
+      <script>
+        const state = {json.dumps(payload)};
+        let selectedSq = null;
+        let targetMap = {{}};
+        let pendingPromoMoves = null;
+        let audioCtx = null;
 
-        if row_cols[c_idx].button(
-            cell_label, key=f"sq_{sq}", use_container_width=True
-        ):
-          if sq in target_moves_by_to:
-            m_list = target_moves_by_to[sq]
-            if any(m.promotion is not None for m in m_list):
-              st.session_state.pending_promo = (
-                  st.session_state.selected_from,
-                  sq,
-              )
-            else:
-              commit_user_move(
-                  board, m_list[0], player_is_white=player_is_white
-              )
-            st.rerun()
-          elif sq in movable_from:
-            st.session_state.selected_from = (
-                None if st.session_state.selected_from == sq else sq
-            )
-            st.rerun()
-          else:
-            st.session_state.selected_from = None
-            st.rerun()
+        function pieceSvg(sym) {{
+          const isWhite = sym === sym.toUpperCase();
+          const fill = isWhite ? "#f8fafc" : "#1e293b";
+          const stroke = isWhite ? "#334155" : "#0f172a";
+          const accent = isWhite ? "#cbd5e1" : "#475569";
+          const t = sym.toLowerCase();
 
-  st.markdown("<br>", unsafe_allow_html=True)
+          if (t === "p") {{
+            return `<svg class="piece-svg" viewBox="0 0 45 45">
+              <circle cx="22.5" cy="13.5" r="6" fill="${{fill}}" stroke="${{stroke}}" stroke-width="2.1"/>
+              <path d="M13 36 C14 27, 17.5 22, 22.5 22 C27.5 22, 31 27, 32 36 Z" fill="${{fill}}" stroke="${{stroke}}" stroke-width="2.1" stroke-linejoin="round"/>
+              <rect x="10" y="35.5" width="25" height="4" rx="2" fill="${{accent}}" stroke="${{stroke}}" stroke-width="1.8"/>
+            </svg>`;
+          }}
+          if (t === "r") {{
+            return `<svg class="piece-svg" viewBox="0 0 45 45">
+              <path d="M12 11 H16 V15 H20.5 V11 H24.5 V15 H29 V11 H33 V19 L29.5 22 V35 H15.5 V22 L12 19 Z" fill="${{fill}}" stroke="${{stroke}}" stroke-width="2.1" stroke-linejoin="round"/>
+              <rect x="10" y="35" width="25" height="4.5" rx="2" fill="${{accent}}" stroke="${{stroke}}" stroke-width="1.8"/>
+            </svg>`;
+          }}
+          if (t === "n") {{
+            return `<svg class="piece-svg" viewBox="0 0 45 45">
+              <path d="M14 35 C14 25, 17 19, 23 15 L20 10 L26 9 C32 10, 35 16, 33 23 C31.5 27, 28 29, 28 35 Z" fill="${{fill}}" stroke="${{stroke}}" stroke-width="2.1" stroke-linejoin="round"/>
+              <circle cx="25" cy="14" r="1.6" fill="${{stroke}}"/>
+              <rect x="11" y="35" width="23" height="4.5" rx="2" fill="${{accent}}" stroke="${{stroke}}" stroke-width="1.8"/>
+            </svg>`;
+          }}
+          if (t === "b") {{
+            return `<svg class="piece-svg" viewBox="0 0 45 45">
+              <path d="M22.5 8 C17 14, 14 20, 15.5 27 C16.5 31, 18 33, 17 35 H28 C27 33, 28.5 31, 29.5 27 C31 20, 28 14, 22.5 8 Z" fill="${{fill}}" stroke="${{stroke}}" stroke-width="2.1" stroke-linejoin="round"/>
+              <circle cx="22.5" cy="7.5" r="2.1" fill="${{fill}}" stroke="${{stroke}}" stroke-width="1.8"/>
+              <line x1="19" y1="21" x2="26" y2="21" stroke="${{stroke}}" stroke-width="2" stroke-linecap="round"/>
+              <rect x="11" y="35" width="23" height="4.5" rx="2" fill="${{accent}}" stroke="${{stroke}}" stroke-width="1.8"/>
+            </svg>`;
+          }}
+          if (t === "q") {{
+            return `<svg class="piece-svg" viewBox="0 0 45 45">
+              <path d="M11 15 L16 25 L22.5 12 L29 25 L34 15 L31 35 H14 Z" fill="${{fill}}" stroke="${{stroke}}" stroke-width="2.1" stroke-linejoin="round"/>
+              <circle cx="11" cy="13.5" r="2" fill="${{fill}}" stroke="${{stroke}}" stroke-width="1.6"/>
+              <circle cx="22.5" cy="10.5" r="2.2" fill="${{fill}}" stroke="${{stroke}}" stroke-width="1.6"/>
+              <circle cx="34" cy="13.5" r="2" fill="${{fill}}" stroke="${{stroke}}" stroke-width="1.6"/>
+              <rect x="11" y="35" width="23" height="4.5" rx="2" fill="${{accent}}" stroke="${{stroke}}" stroke-width="1.8"/>
+            </svg>`;
+          }}
+          return `<svg class="piece-svg" viewBox="0 0 45 45">
+            <line x1="22.5" y1="6" x2="22.5" y2="14" stroke="${{stroke}}" stroke-width="2.4" stroke-linecap="round"/>
+            <line x1="18.5" y1="10" x2="26.5" y2="10" stroke="${{stroke}}" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M14 35 C12 27, 13 18, 22.5 16 C32 18, 33 27, 31 35 Z" fill="${{fill}}" stroke="${{stroke}}" stroke-width="2.1" stroke-linejoin="round"/>
+            <rect x="11" y="35" width="23" height="4.5" rx="2" fill="${{accent}}" stroke="${{stroke}}" stroke-width="1.8"/>
+          </svg>`;
+        }}
+
+        function playSound(ev) {{
+          if (!ev || ev === "none") return;
+          try {{
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (ev === "capture") {{
+              osc.type = "triangle";
+              osc.frequency.setValueAtTime(240, now);
+              osc.frequency.exponentialRampToValueAtTime(115, now + 0.09);
+              gain.gain.setValueAtTime(0.06, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+              osc.start(now); osc.stop(now + 0.095);
+            }} else if (ev === "check") {{
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(500, now);
+              osc.frequency.setValueAtTime(640, now + 0.06);
+              gain.gain.setValueAtTime(0.05, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+              osc.start(now); osc.stop(now + 0.145);
+            }} else if (ev === "end") {{
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(420, now);
+              osc.frequency.setValueAtTime(310, now + 0.14);
+              gain.gain.setValueAtTime(0.05, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+              osc.start(now); osc.stop(now + 0.26);
+            }} else {{
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(360, now);
+              gain.gain.setValueAtTime(0.04, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+              osc.start(now); osc.stop(now + 0.06);
+            }}
+          }} catch (e) {{}}
+        }}
+
+        function isEnemy(sym) {{
+          if (!sym) return false;
+          if (state.orientation === "white") return sym === sym.toLowerCase();
+          return sym === sym.toUpperCase();
+        }}
+
+        function getSquares() {{
+          const files = ["a","b","c","d","e","f","g","h"];
+          const ranks = state.orientation === "white"
+            ? ["8","7","6","5","4","3","2","1"]
+            : ["1","2","3","4","5","6","7","8"];
+          const fList = state.orientation === "white" ? files : [...files].reverse();
+          const out = [];
+          for (let r = 0; r < 8; r++) {{
+            for (let f = 0; f < 8; f++) {{
+              out.push({{ sq: fList[f] + ranks[r], isLight: (r + f) % 2 === 0 }});
+            }}
+          }}
+          return out;
+        }}
+
+        function choosePromo(pieceCode) {{
+          if (!pendingPromoMoves) return;
+          const chosen = pendingPromoMoves.find(u => u.endsWith(pieceCode)) || pendingPromoMoves[0];
+          pendingPromoMoves = null;
+          document.getElementById("promoBar").classList.remove("show");
+          finalizeMove(chosen);
+        }}
+
+        function finalizeMove(uci) {{
+          const src = uci.slice(0, 2);
+          const dst = uci.slice(2, 4);
+          const movingPiece = state.pieces[src];
+          const captured = Boolean(state.pieces[dst]);
+          delete state.pieces[src];
+          state.pieces[dst] = movingPiece;
+          state.lastMove = uci;
+          selectedSq = null;
+          targetMap = {{}};
+          state.userTurn = false;
+          playSound(captured ? "capture" : "move");
+          render("YITEX düşünüyor...");
+        }}
+
+        function onTap(sq) {{
+          if (!state.userTurn || state.gameOver || pendingPromoMoves) return;
+
+          if (selectedSq && targetMap[sq]) {{
+            const uciList = targetMap[sq];
+            const hasPromo = uciList.some(u => u.length === 5);
+            if (hasPromo) {{
+              pendingPromoMoves = uciList;
+              document.getElementById("promoBar").classList.add("show");
+              document.getElementById("status").textContent = "Piyon terfisi — hangi taşa dönüşsün?";
+              return;
+            }}
+            finalizeMove(uciList[0]);
+            return;
+          }}
+
+          const list = state.legalMovesByFrom[sq] || [];
+          if (list.length > 0) {{
+            selectedSq = sq;
+            targetMap = {{}};
+            for (const u of list) {{
+              const dst = u.slice(2, 4);
+              if (!targetMap[dst]) targetMap[dst] = [];
+              targetMap[dst].push(u);
+            }}
+            playSound("move");
+            render("");
+          }} else {{
+            selectedSq = null;
+            targetMap = {{}};
+            render("");
+          }}
+        }}
+
+        function render(overrideStatus) {{
+          const boardEl = document.getElementById("board");
+          boardEl.innerHTML = "";
+          const squares = getSquares();
+          const lastFrom = state.lastMove ? state.lastMove.slice(0, 2) : "";
+          const lastTo = state.lastMove ? state.lastMove.slice(2, 4) : "";
+
+          for (const item of squares) {{
+            const div = document.createElement("div");
+            div.className = "sq " + (item.isLight ? "light" : "dark");
+            if (item.sq === lastFrom) div.classList.add("last-from");
+            if (item.sq === lastTo) div.classList.add("last-to");
+            if (item.sq === selectedSq) div.classList.add("selected");
+
+            const pSym = state.pieces[item.sq];
+            if (targetMap[item.sq]) {{
+              div.classList.add("dot");
+              if (isEnemy(pSym)) div.classList.add("has-enemy");
+            }}
+
+            if (pSym) {{
+              div.innerHTML = pieceSvg(pSym);
+            }}
+
+            div.addEventListener("click", () => onTap(item.sq));
+            boardEl.appendChild(div);
+          }}
+
+          const statusEl = document.getElementById("status");
+          if (overrideStatus) {{
+            statusEl.textContent = overrideStatus;
+          }} else if (state.gameOver) {{
+            statusEl.textContent = "";
+          }} else if (state.isCheck) {{
+            statusEl.textContent = state.userTurn ? "Şah! • Sıra sende" : "Şah! • YITEX düşünüyor...";
+          }} else {{
+            statusEl.textContent = state.userTurn ? "Sıra sende" : "YITEX hamle yapıyor...";
+          }}
+
+          const endBox = document.getElementById("endBox");
+          if (state.gameOver) {{
+            document.getElementById("endTitle").textContent = state.endTitle;
+            document.getElementById("endSub").textContent = state.endSub;
+            endBox.classList.add("show");
+          }} else {{
+            endBox.classList.remove("show");
+          }}
+        }}
+
+        render("");
+        playSound(state.soundEvent);
+      </script>
+    </body>
+    </html>
+    """
+
+  components.html(html_board, height=560, scrolling=False)
+
   if st.button("Yeni Oyun", use_container_width=True):
     st.session_state.started = False
     st.session_state.board = chess.Board()
-    st.session_state.selected_from = None
-    st.session_state.pending_promo = None
-    st.session_state.last_move = None
+    st.session_state.last_uci = ""
     st.session_state.bot_error = ""
     st.session_state.sound_event = "none"
     st.rerun()
