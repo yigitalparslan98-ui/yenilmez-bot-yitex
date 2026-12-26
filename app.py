@@ -7,7 +7,7 @@ import streamlit.components.v1 as components
 
 st.set_page_config(
     page_title="yenilmez-bot-yitex",
-    page_icon="♟️",
+    page_icon="♔",
     layout="centered",
 )
 
@@ -20,27 +20,36 @@ st.markdown(
     }
     .block-container {
         max-width: 580px;
-        padding-top: 1.5rem;
+        padding-top: 1.4rem;
         padding-bottom: 2rem;
     }
-    .start-title {
+    .start-hero {
         text-align: center;
-        font-size: 1.9rem;
+        margin-top: 1.5rem;
+        margin-bottom: 1.8rem;
+    }
+    .start-title {
+        font-size: 2rem;
         font-weight: 700;
-        letter-spacing: 1.5px;
-        margin-bottom: 1.4rem;
+        letter-spacing: 2px;
         color: #ffffff;
+        margin-bottom: 0.35rem;
+    }
+    .start-sub {
+        font-size: 0.88rem;
+        color: #71717a;
+        letter-spacing: 0.5px;
     }
     .board-frame {
         display: flex;
         justify-content: center;
-        margin: 0.5rem 0 1rem 0;
+        margin: 0.25rem 0 0.85rem 0;
     }
     .board-frame img {
         border-radius: 14px;
         border: 1px solid #1e293b;
-        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.85);
-        filter: contrast(0.92) saturate(0.85);
+        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.9);
+        filter: contrast(0.94) saturate(0.88);
         max-width: 100%;
         height: auto;
     }
@@ -48,21 +57,31 @@ st.markdown(
         text-align: center;
         font-size: 0.95rem;
         color: #cbd5e1;
-        margin-bottom: 0.75rem;
+        margin-bottom: 0.65rem;
         min-height: 24px;
     }
     div.stButton > button {
         width: 100%;
         background-color: #111318;
         color: #f8fafc;
-        border: 1px solid #2e3340;
+        border: 1px solid #272b36;
         border-radius: 10px;
-        padding: 0.6rem 0.9rem;
+        padding: 0.62rem 0.9rem;
         font-weight: 600;
+        transition: all 0.15s ease;
     }
     div.stButton > button:hover {
-        background-color: #1c2029;
-        border-color: #38bdf8;
+        background-color: #191d26;
+        border-color: #64748b;
+    }
+    /* Tahta kare butonları */
+    div[data-testid="stHorizontalBlock"] div.stButton > button {
+        height: 54px;
+        padding: 0 !important;
+        margin: 0 !important;
+        border-radius: 6px;
+        font-size: 0.82rem;
+        font-weight: 700;
     }
     </style>
     """,
@@ -133,7 +152,21 @@ def play_soft_sound(event_type: str):
   components.html(sound_html, height=0, width=0)
 
 
-def run_bot_turn(board: chess.Board, player_is_white: bool):
+def apply_move_and_bot(board: chess.Board, move: chess.Move, player_is_white: bool):
+  is_capture = board.is_capture(move)
+  board.push(move)
+  st.session_state.last_move = move
+  st.session_state.selected_from = None
+
+  if board.is_game_over():
+    st.session_state.sound_event = "end"
+  elif board.is_check():
+    st.session_state.sound_event = "check"
+  elif is_capture:
+    st.session_state.sound_event = "capture"
+  else:
+    st.session_state.sound_event = "move"
+
   bot_turn = (board.turn == chess.BLACK) if player_is_white else (
       board.turn == chess.WHITE
   )
@@ -141,14 +174,14 @@ def run_bot_turn(board: chess.Board, player_is_white: bool):
     bot = YitexChessEngine(skill_level=20, movetime=0.25)
     bot_move, _ = bot.get_best_move(board)
     if bot_move:
-      is_capture = board.is_capture(bot_move)
+      bot_capture = board.is_capture(bot_move)
       board.push(bot_move)
       st.session_state.last_move = bot_move
       if board.is_game_over():
         st.session_state.sound_event = "end"
       elif board.is_check():
         st.session_state.sound_event = "check"
-      elif is_capture:
+      elif bot_capture:
         st.session_state.sound_event = "capture"
       else:
         st.session_state.sound_event = "move"
@@ -159,11 +192,11 @@ def render_svg_board(
 ):
   fill_squares = {}
   if selected_sq is not None:
-    fill_squares[selected_sq] = "#7dd3fc55"
+    fill_squares[selected_sq] = "#7dd3fc66"
     for m in board.legal_moves:
       if m.from_square == selected_sq:
         fill_squares[m.to_square] = (
-            "#86efac77" if board.is_capture(m) else "#86efac4d"
+            "#86efac88" if board.is_capture(m) else "#86efac55"
         )
 
   svg = chess.svg.board(
@@ -199,31 +232,59 @@ def render_svg_board(
   )
 
 
+# 1) GİRİŞ EKRANI: Beyaz şah / Siyah şah seçimi + Oyuna Başla
 if not st.session_state.started:
   st.markdown(
-      '<div class="start-title">yenilmez-bot-yitex</div>', unsafe_allow_html=True
+      """
+      <div class="start-hero">
+        <div class="start-title">yenilmez-bot-yitex</div>
+        <div class="start-sub">TARAFINI SEÇ VE BAŞLA</div>
+      </div>
+      """,
+      unsafe_allow_html=True,
   )
-  chosen = st.radio(
-      "Taraf seçimi",
-      options=["white", "black"],
-      format_func=lambda x: "Beyaz" if x == "white" else "Siyah",
-      horizontal=True,
-      label_visibility="collapsed",
-  )
-  st.markdown("<br>", unsafe_allow_html=True)
 
-  if st.button("Oyuna Başla"):
-    st.session_state.player_color = chosen
+  col_w, col_b = st.columns(2)
+  with col_w:
+    white_picked = st.button(
+        "♔  Beyaz",
+        use_container_width=True,
+    )
+    if white_picked:
+      st.session_state.player_color = "white"
+      st.rerun()
+
+  with col_b:
+    black_picked = st.button(
+        "♚  Siyah",
+        use_container_width=True,
+    )
+    if black_picked:
+      st.session_state.player_color = "black"
+      st.rerun()
+
+  aktif_simge = "♔ Beyaz" if st.session_state.player_color == "white" else "♚ Siyah"
+  st.markdown(
+      f'<div class="status-line" style="margin-top:0.8rem;">Seçili Taraf: <b>{aktif_simge}</b></div>',
+      unsafe_allow_html=True,
+  )
+
+  if st.button("Oyuna Başla", use_container_width=True):
     st.session_state.board = chess.Board()
     st.session_state.selected_from = None
     st.session_state.last_move = None
     st.session_state.started = True
     st.session_state.sound_event = "move"
 
-    if chosen == "black":
-      run_bot_turn(st.session_state.board, player_is_white=False)
+    if st.session_state.player_color == "black":
+      bot = YitexChessEngine(skill_level=20, movetime=0.25)
+      bot_move, _ = bot.get_best_move(st.session_state.board)
+      if bot_move:
+        st.session_state.board.push(bot_move)
+        st.session_state.last_move = bot_move
     st.rerun()
 
+# 2) OYUN EKRANI: Dokunarak taş seçme ve hedef kareye basma
 else:
   board: chess.Board = st.session_state.board
   player_is_white = st.session_state.player_color == "white"
@@ -248,67 +309,65 @@ else:
       board, orientation, st.session_state.last_move, st.session_state.selected_from
   )
 
+  # Tahtaya dokunma matrisi: Önce taş karesine bas, sonra hedef kareye bas
   if user_turn and not board.is_game_over():
-    movable_squares = sorted(
-        {m.from_square for m in board.legal_moves},
-        key=lambda sq: chess.square_name(sq),
+    movable_from = {m.from_square for m in board.legal_moves}
+    target_moves_by_to = {}
+    if st.session_state.selected_from is not None:
+      for m in board.legal_moves:
+        if m.from_square == st.session_state.selected_from:
+          # Terfi varsa vezir hamlesini önceliklendir
+          if m.to_square not in target_moves_by_to or m.promotion == chess.QUEEN:
+            target_moves_by_to[m.to_square] = m
+
+    ranks = (
+        list(range(7, -1, -1)) if orientation == chess.WHITE else list(range(8))
     )
-    movable_names = [chess.square_name(sq) for sq in movable_squares]
+    files = list(range(8)) if orientation == chess.WHITE else list(range(7, -1, -1))
 
-    if st.session_state.selected_from not in movable_squares:
-      st.session_state.selected_from = (
-          movable_squares[0] if movable_squares else None
-      )
+    for r in ranks:
+      row_cols = st.columns(8, gap="small")
+      for c_idx, f in enumerate(files):
+        sq = chess.square(f, r)
+        sq_name = chess.square_name(sq).upper()
+        piece = board.piece_at(sq)
 
-    selected_name = st.selectbox(
-        "Oynatacağın taş karesi",
-        options=movable_names,
-        index=(
-            movable_names.index(
-                chess.square_name(st.session_state.selected_from)
+        # Buton etiketi: seçili taş, hedef kare veya kare adı
+        if st.session_state.selected_from == sq:
+          label = f"[{sq_name}]"
+        elif sq in target_moves_by_to:
+          label = f"• {sq_name}"
+        elif piece and sq in movable_from:
+          label = sq_name
+        else:
+          label = sq_name
+
+        clicked = row_cols[c_idx].button(
+            label,
+            key=f"sq_{sq}",
+            use_container_width=True,
+        )
+
+        if clicked:
+          # 1) Seçili taşın geçerli hedef karesine dokunulduysa hamleyi yap
+          if sq in target_moves_by_to:
+            apply_move_and_bot(
+                board, target_moves_by_to[sq], player_is_white=player_is_white
             )
-            if st.session_state.selected_from is not None
-            else 0
-        ),
-        format_func=lambda sq_name: (
-            f"{sq_name.upper()} ("
-            f"{board.piece_at(chess.parse_square(sq_name)).symbol().upper()}"
-            ")"
-        ),
-    )
-    st.session_state.selected_from = chess.parse_square(selected_name)
-
-    target_moves = [
-        m for m in board.legal_moves if m.from_square == st.session_state.selected_from
-    ]
-
-    if target_moves:
-      st.caption("Hedef kare / hamle seç:")
-      cols = st.columns(min(len(target_moves), 4))
-      for idx, move in enumerate(target_moves):
-        col = cols[idx % len(cols)]
-        san_label = board.san(move)
-        dst_name = chess.square_name(move.to_square).upper()
-        if col.button(f"{dst_name} ({san_label})", key=f"move_{move.uci()}"):
-          is_capture = board.is_capture(move)
-          board.push(move)
-          st.session_state.last_move = move
-          st.session_state.selected_from = None
-
-          if board.is_game_over():
-            st.session_state.sound_event = "end"
-          elif board.is_check():
-            st.session_state.sound_event = "check"
-          elif is_capture:
-            st.session_state.sound_event = "capture"
+            st.rerun()
+          # 2) Kendi oynatılabilir taşına dokunulduysa seç
+          elif sq in movable_from:
+            st.session_state.selected_from = (
+                None if st.session_state.selected_from == sq else sq
+            )
+            st.rerun()
+          # 3) Başka bir kareye dokunulduysa seçimi temizle
           else:
-            st.session_state.sound_event = "move"
-
-          run_bot_turn(board, player_is_white=player_is_white)
-          st.rerun()
+            st.session_state.selected_from = None
+            st.rerun()
 
   st.markdown("<br>", unsafe_allow_html=True)
-  if st.button("Yeni Oyun"):
+  if st.button("Yeni Oyun", use_container_width=True):
     st.session_state.started = False
     st.session_state.board = chess.Board()
     st.session_state.selected_from = None
