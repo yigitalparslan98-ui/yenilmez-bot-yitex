@@ -20,7 +20,7 @@ st.markdown(
     }
     .block-container {
         max-width: 560px;
-        padding-top: 1.4rem;
+        padding-top: 1.2rem;
         padding-bottom: 2rem;
     }
     .start-hero {
@@ -43,7 +43,7 @@ st.markdown(
     .board-frame {
         display: flex;
         justify-content: center;
-        margin: 0.35rem 0 0.85rem 0;
+        margin: 0.25rem 0 0.7rem 0;
     }
     .board-frame img {
         border-radius: 14px;
@@ -55,9 +55,9 @@ st.markdown(
     }
     .status-line {
         text-align: center;
-        font-size: 0.96rem;
+        font-size: 0.95rem;
         color: #e2e8f0;
-        margin-bottom: 0.65rem;
+        margin-bottom: 0.6rem;
         min-height: 24px;
     }
     .end-card {
@@ -65,13 +65,13 @@ st.markdown(
         background: #0d1017;
         border: 1px solid #272c38;
         border-radius: 14px;
-        padding: 1.2rem;
-        margin: 0.7rem 0 1rem 0;
+        padding: 1.1rem;
+        margin: 0.6rem 0 0.9rem 0;
     }
     .end-title {
-        font-size: 1.45rem;
+        font-size: 1.4rem;
         font-weight: 700;
-        margin-bottom: 0.35rem;
+        margin-bottom: 0.3rem;
     }
     .end-sub {
         font-size: 0.9rem;
@@ -83,18 +83,43 @@ st.markdown(
         color: #f8fafc;
         border: 1px solid #272b36;
         border-radius: 10px;
-        padding: 0.62rem 0.9rem;
+        padding: 0.58rem 0.8rem;
         font-weight: 600;
-        transition: all 0.15s ease;
+        transition: all 0.12s ease;
     }
     div.stButton > button:hover {
         background-color: #1a1e28;
         border-color: #64748b;
     }
+    /* Tahta kare butonları */
+    div[data-testid="stHorizontalBlock"] div.stButton > button {
+        height: 48px;
+        padding: 0 !important;
+        margin: 0 !important;
+        border-radius: 7px;
+        font-size: 0.92rem;
+        font-weight: 700;
+        line-height: 1;
+    }
     </style>
     """,
     unsafe_allow_html=True,
 )
+
+PIECE_GLYPHS = {
+    "P": "♙",
+    "N": "♘",
+    "B": "♗",
+    "R": "♖",
+    "Q": "♕",
+    "K": "♔",
+    "p": "♟",
+    "n": "♞",
+    "b": "♝",
+    "r": "♜",
+    "q": "♛",
+    "k": "♚",
+}
 
 if "started" not in st.session_state:
   st.session_state.started = False
@@ -105,7 +130,7 @@ if "board" not in st.session_state:
 if "selected_from" not in st.session_state:
   st.session_state.selected_from = None
 if "pending_promo" not in st.session_state:
-  st.session_state.pending_promo = None  # (from_sq, to_sq)
+  st.session_state.pending_promo = None
 if "last_move" not in st.session_state:
   st.session_state.last_move = None
 if "sound_event" not in st.session_state:
@@ -229,11 +254,11 @@ def render_svg_board(
 ):
   fill_squares = {}
   if selected_sq is not None:
-    fill_squares[selected_sq] = "#7dd3fc66"
+    fill_squares[selected_sq] = "#7dd3fc77"
     for m in board.legal_moves:
       if m.from_square == selected_sq:
         fill_squares[m.to_square] = (
-            "#86efac88" if board.is_capture(m) else "#86efac55"
+            "#86efac99" if board.is_capture(m) else "#86efac66"
         )
 
   svg = chess.svg.board(
@@ -249,7 +274,7 @@ def render_svg_board(
           "margin": "#090d16",
           "coord": "#94a3b8",
       },
-      size=450,
+      size=430,
   )
 
   soft_filter = """
@@ -342,7 +367,6 @@ else:
       board, orientation, st.session_state.last_move, st.session_state.selected_from
   )
 
-  # Oyun sonu ekranı (Kazanma / Yenilme / Berabere)
   if board.is_game_over():
     end_title, end_sub = get_game_end_info(board, player_is_white=player_is_white)
     st.markdown(
@@ -355,7 +379,6 @@ else:
         unsafe_allow_html=True,
     )
 
-  # Piyon terfisi seçim ekranı
   elif st.session_state.pending_promo is not None and user_turn:
     from_sq, to_sq = st.session_state.pending_promo
     st.markdown(
@@ -376,67 +399,61 @@ else:
           commit_user_move(board, promo_move, player_is_white=player_is_white)
           st.rerun()
 
-  # Sıra kullanıcıdaysa taş ve hedef kare seçimi
+  # Tahta üzerinde doğrudan kare dokunma matrisi (8x8)
   elif user_turn:
-    movable_squares = sorted(
-        {m.from_square for m in board.legal_moves},
-        key=lambda sq: chess.square_name(sq),
+    movable_from = {m.from_square for m in board.legal_moves}
+    target_moves_by_to: dict[int, list[chess.Move]] = {}
+    if st.session_state.selected_from is not None:
+      for m in board.legal_moves:
+        if m.from_square == st.session_state.selected_from:
+          target_moves_by_to.setdefault(m.to_square, []).append(m)
+
+    ranks = (
+        list(range(7, -1, -1)) if orientation == chess.WHITE else list(range(8))
     )
-    movable_names = [chess.square_name(sq) for sq in movable_squares]
+    files = list(range(8)) if orientation == chess.WHITE else list(range(7, -1, -1))
 
-    if st.session_state.selected_from not in movable_squares:
-      st.session_state.selected_from = (
-          movable_squares[0] if movable_squares else None
-      )
+    for r in ranks:
+      row_cols = st.columns(8, gap="small")
+      for c_idx, f in enumerate(files):
+        sq = chess.square(f, r)
+        piece = board.piece_at(sq)
+        glyph = PIECE_GLYPHS.get(piece.symbol(), "") if piece else ""
 
-    selected_name = st.selectbox(
-        "Taş karesi",
-        options=movable_names,
-        index=(
-            movable_names.index(
-                chess.square_name(st.session_state.selected_from)
-            )
-            if st.session_state.selected_from is not None
-            else 0
-        ),
-        format_func=lambda sq_name: (
-            f"{sq_name.upper()} ("
-            f"{board.piece_at(chess.parse_square(sq_name)).symbol().upper()}"
-            ")"
-        ),
-    )
-    st.session_state.selected_from = chess.parse_square(selected_name)
+        if st.session_state.selected_from == sq:
+          cell_label = f"✦{glyph}" if glyph else "✦"
+        elif sq in target_moves_by_to:
+          cell_label = f"•{glyph}" if glyph else "•"
+        elif glyph:
+          cell_label = glyph
+        else:
+          cell_label = " "
 
-    from_moves = [
-        m
-        for m in board.legal_moves
-        if m.from_square == st.session_state.selected_from
-    ]
-
-    # Aynı hedef kareye birden fazla terfi hamlesi varsa tek düğmede topla
-    unique_targets: dict[int, list[chess.Move]] = {}
-    for m in from_moves:
-      unique_targets.setdefault(m.to_square, []).append(m)
-
-    if unique_targets:
-      st.caption("Hedef kare seç:")
-      t_items = list(unique_targets.items())
-      cols = st.columns(min(len(t_items), 4))
-      for idx, (dst_sq, m_list) in enumerate(t_items):
-        col = cols[idx % len(cols)]
-        dst_name = chess.square_name(dst_sq).upper()
-        has_promo = any(m.promotion is not None for m in m_list)
-        btn_text = f"• {dst_name} (Terfi)" if has_promo else f"• {dst_name}"
-
-        if col.button(btn_text, key=f"dst_{dst_sq}", use_container_width=True):
-          if has_promo:
-            st.session_state.pending_promo = (
-                st.session_state.selected_from,
-                dst_sq,
+        if row_cols[c_idx].button(
+            cell_label, key=f"sq_{sq}", use_container_width=True
+        ):
+          # 1) Seçili taşın hedef karelerinden birine dokunulduysa
+          if sq in target_moves_by_to:
+            m_list = target_moves_by_to[sq]
+            if any(m.promotion is not None for m in m_list):
+              st.session_state.pending_promo = (
+                  st.session_state.selected_from,
+                  sq,
+              )
+            else:
+              commit_user_move(
+                  board, m_list[0], player_is_white=player_is_white
+              )
+            st.rerun()
+          # 2) Oynatılabilir kendi taşına dokunulduysa
+          elif sq in movable_from:
+            st.session_state.selected_from = (
+                None if st.session_state.selected_from == sq else sq
             )
             st.rerun()
+          # 3) Boş/geçersiz kareye dokunulduysa seçimi temizle
           else:
-            commit_user_move(board, m_list[0], player_is_white=player_is_white)
+            st.session_state.selected_from = None
             st.rerun()
 
   st.markdown("<br>", unsafe_allow_html=True)
