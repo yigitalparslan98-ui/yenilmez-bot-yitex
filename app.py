@@ -67,54 +67,46 @@ if "last_uci" not in st.session_state:
   st.session_state.last_uci = ""
 if "sound_event" not in st.session_state:
   st.session_state.sound_event = "none"
+if "move_counter" not in st.session_state:
+  st.session_state.move_counter = 0
 
 
-def get_bot_reply(fen_str: str, player_is_white: bool) -> dict:
-  temp_board = chess.Board(fen_str)
-  bot_turn = (temp_board.turn == chess.BLACK) if player_is_white else (
-      temp_board.turn == chess.WHITE
+def play_bot_move(board: chess.Board, player_is_white: bool):
+  bot_turn = (board.turn == chess.BLACK) if player_is_white else (
+      board.turn == chess.WHITE
   )
-  if temp_board.is_game_over() or not bot_turn:
-    return {
-        "fen": temp_board.fen(),
-        "lastMove": "",
-        "sound": "end" if temp_board.is_game_over() else "none",
-        "gameOver": temp_board.is_game_over(),
-        "result": temp_board.result() if temp_board.is_game_over() else "",
-        "isCheck": temp_board.is_check(),
-    }
+  if board.is_game_over() or not bot_turn:
+    return
 
-  bot = YitexChessEngine(skill_level=20, movetime=0.2)
-  bot_move, _ = bot.get_best_move(temp_board)
-  if bot_move and bot_move in temp_board.legal_moves:
-    is_cap = temp_board.is_capture(bot_move)
-    temp_board.push(bot_move)
-    if temp_board.is_game_over():
-      snd = "end"
-    elif temp_board.is_check():
-      snd = "check"
+  bot = YitexChessEngine(skill_level=20, movetime=0.15)
+  bot_move, _ = bot.get_best_move(board)
+  if bot_move and bot_move in board.legal_moves:
+    is_cap = board.is_capture(bot_move)
+    board.push(bot_move)
+    st.session_state.last_uci = bot_move.uci()
+    if board.is_game_over():
+      st.session_state.sound_event = "end"
+    elif board.is_check():
+      st.session_state.sound_event = "check"
     elif is_cap:
-      snd = "capture"
+      st.session_state.sound_event = "capture"
     else:
-      snd = "move"
+      st.session_state.sound_event = "move"
 
-    return {
-        "fen": temp_board.fen(),
-        "lastMove": bot_move.uci(),
-        "sound": snd,
-        "gameOver": temp_board.is_game_over(),
-        "result": temp_board.result() if temp_board.is_game_over() else "",
-        "isCheck": temp_board.is_check(),
-    }
 
-  return {
-      "fen": temp_board.fen(),
-      "lastMove": "",
-      "sound": "none",
-      "gameOver": temp_board.is_game_over(),
-      "result": temp_board.result() if temp_board.is_game_over() else "",
-      "isCheck": temp_board.is_check(),
-  }
+def build_legal_map(board: chess.Board, player_is_white: bool) -> dict[str, list[str]]:
+  user_turn = (board.turn == chess.WHITE) if player_is_white else (
+      board.turn == chess.BLACK
+  )
+  legal_map: dict[str, list[str]] = {}
+  if board.is_game_over() or not user_turn:
+    return legal_map
+  for m in board.legal_moves:
+    src = chess.square_name(m.from_square)
+    dst = chess.square_name(m.to_square)
+    if dst not in legal_map.get(src, []):
+      legal_map.setdefault(src, []).append(dst)
+  return legal_map
 
 
 if not st.session_state.started:
@@ -148,14 +140,11 @@ if not st.session_state.started:
     st.session_state.board = chess.Board()
     st.session_state.last_uci = ""
     st.session_state.sound_event = "move"
+    st.session_state.move_counter += 1
     st.session_state.started = True
 
     if st.session_state.player_color == "black":
-      bot = YitexChessEngine(skill_level=20, movetime=0.2)
-      bot_move, _ = bot.get_best_move(st.session_state.board)
-      if bot_move:
-        st.session_state.board.push(bot_move)
-        st.session_state.last_uci = bot_move.uci()
+      play_bot_move(st.session_state.board, player_is_white=False)
     st.rerun()
 
 else:
@@ -165,31 +154,39 @@ else:
       board.turn == chess.BLACK
   )
 
-  # Her yasal hamle için bot yanıtını haritala
-  move_table: dict[str, dict] = {}
-  if user_turn and not board.is_game_over():
-    for m in board.legal_moves:
-      promo = (
-          chess.Move(m.from_square, m.to_square, promotion=chess.QUEEN)
-          if m.promotion is not None and m.promotion != chess.QUEEN
-          else m
-      )
-      if promo not in board.legal_moves:
-        promo = m
-      b_next = board.copy()
-      b_next.push(promo)
-      u_cap = board.is_capture(promo)
-      u_snd = (
-          "end"
-          if b_next.is_game_over()
-          else ("check" if b_next.is_check() else ("capture" if u_cap else "move"))
-      )
-      move_table[promo.uci()[:4]] = {
-          "userUci": promo.uci(),
-          "userSound": u_snd,
-          "afterUserFen": b_next.fen(),
-          "bot": get_bot_reply(b_next.fen(), player_is_white=player_is_white),
-      }
+  # URL query param üzerinden gelen hamleyi işle (tek seferlik)
+  incoming_move = st.query_params.get("m", "")
+  incoming_seq = st.query_params.get("seq", "")
+  if incoming_move and incoming_seq == str(st.session_state.move_counter) and user_turn and not board.is_game_over():
+    try:
+      uci_str = incoming_move.strip().lower()
+      move = chess.Move.from_uci(uci_str)
+      if move not in board.legal_moves:
+        promo_move = chess.Move.from_uci(uci_str + "q")
+        if promo_move in board.legal_moves:
+          move = promo_move
+
+      if move in board.legal_moves:
+        is_cap = board.is_capture(move)
+        board.push(move)
+        st.session_state.last_uci = move.uci()
+        st.session_state.move_counter += 1
+
+        if board.is_game_over():
+          st.session_state.sound_event = "end"
+        elif board.is_check():
+          st.session_state.sound_event = "check"
+        elif is_cap:
+          st.session_state.sound_event = "capture"
+        else:
+          st.session_state.sound_event = "move"
+
+        play_bot_move(board, player_is_white=player_is_white)
+    finally:
+      st.query_params.clear()
+      st.rerun()
+  elif incoming_move:
+    st.query_params.clear()
 
   pieces: dict[str, str] = {}
   for sq in chess.SQUARES:
@@ -199,7 +196,7 @@ else:
 
   state_payload = {
       "pieces": pieces,
-      "moveTable": move_table,
+      "legalMap": build_legal_map(board, player_is_white),
       "orientation": st.session_state.player_color,
       "lastMove": st.session_state.last_uci,
       "soundEvent": st.session_state.sound_event,
@@ -207,6 +204,7 @@ else:
       "result": board.result() if board.is_game_over() else "",
       "isCheck": board.is_check(),
       "canMove": bool(user_turn and not board.is_game_over()),
+      "seq": st.session_state.move_counter,
   }
   st.session_state.sound_event = "none"
 
@@ -288,12 +286,12 @@ else:
       <div id="status" class="status"></div>
 
       <script>
-        let state = {json.dumps(state_payload)};
+        const state = {json.dumps(state_payload)};
         let selectedSq = null;
         let targets = [];
+        let submitting = false;
         let audioCtx = null;
 
-        // Satranç sitelerinde kullanılan klasik taş görselleri (Lichess cburnett SVG)
         const PIECE_URLS = {{
           "wP": "https://lichess1.org/assets/piece/cburnett/wP.svg",
           "wN": "https://lichess1.org/assets/piece/cburnett/wN.svg",
@@ -356,34 +354,6 @@ else:
           }} catch (e) {{}}
         }}
 
-        function fenToPieces(fen) {{
-          const rows = fen.split(" ")[0].split("/");
-          const files = ["a","b","c","d","e","f","g","h"];
-          const pMap = {{}};
-          for (let r = 0; r < 8; r++) {{
-            let fIdx = 0;
-            for (const ch of rows[r]) {{
-              if (/[1-8]/.test(ch)) {{
-                fIdx += parseInt(ch, 10);
-              }} else {{
-                pMap[files[fIdx] + (8 - r)] = ch;
-                fIdx += 1;
-              }}
-            }}
-          }}
-          return pMap;
-        }}
-
-        function getTargetsForSquare(sq) {{
-          const list = [];
-          for (const k of Object.keys(state.moveTable || {{}})) {{
-            if (k.slice(0, 2) === sq) {{
-              list.push(k.slice(2, 4));
-            }}
-          }}
-          return list;
-        }}
-
         function isEnemyPiece(sym) {{
           if (!sym) return false;
           if (state.orientation === "white") return sym === sym.toLowerCase();
@@ -405,38 +375,32 @@ else:
           return out;
         }}
 
+        function sendMoveToPython(uci) {{
+          submitting = true;
+          playSound("move");
+          render("YITEX düşünüyor...");
+          try {{
+            const parentUrl = new URL(window.parent.location.href);
+            parentUrl.searchParams.set("m", uci);
+            parentUrl.searchParams.set("seq", String(state.seq));
+            window.parent.location.replace(parentUrl.toString());
+          }} catch (e) {{
+            window.location.href = "?m=" + encodeURIComponent(uci) + "&seq=" + encodeURIComponent(String(state.seq));
+          }}
+        }}
+
         function onTap(sq) {{
-          if (!state.canMove || state.gameOver) return;
+          if (!state.canMove || state.gameOver || submitting) return;
 
           if (selectedSq && targets.includes(sq)) {{
-            const key = selectedSq + sq;
-            const entry = state.moveTable[key];
-            if (entry) {{
-              state.canMove = false;
-              state.pieces = fenToPieces(entry.afterUserFen);
-              state.lastMove = entry.userUci;
-              selectedSq = null;
-              targets = [];
-              playSound(entry.userSound);
-              render("YITEX düşünüyor...");
-
-              setTimeout(() => {{
-                const bot = entry.bot;
-                if (bot && bot.fen) {{
-                  state.pieces = fenToPieces(bot.fen);
-                  state.lastMove = bot.lastMove || entry.userUci;
-                  state.gameOver = Boolean(bot.gameOver);
-                  state.result = bot.result || "";
-                  state.isCheck = Boolean(bot.isCheck);
-                  playSound(bot.sound);
-                }}
-                render("");
-              }}, 220);
-              return;
-            }}
+            const uci = selectedSq + sq;
+            selectedSq = null;
+            targets = [];
+            sendMoveToPython(uci);
+            return;
           }}
 
-          const nextTargets = getTargetsForSquare(sq);
+          const nextTargets = (state.legalMap && state.legalMap[sq]) ? state.legalMap[sq] : [];
           if (nextTargets.length > 0) {{
             selectedSq = sq;
             targets = nextTargets;
@@ -489,6 +453,8 @@ else:
             statusEl.textContent = "Oyun bitti • Sonuç: " + state.result;
           }} else if (state.isCheck) {{
             statusEl.textContent = "Şah!";
+          }} else if (!state.canMove) {{
+            statusEl.textContent = "YITEX hamle yapıyor...";
           }} else {{
             statusEl.textContent = "";
           }}
@@ -508,4 +474,6 @@ else:
     st.session_state.board = chess.Board()
     st.session_state.last_uci = ""
     st.session_state.sound_event = "none"
+    st.session_state.move_counter += 1
+    st.query_params.clear()
     st.rerun()
