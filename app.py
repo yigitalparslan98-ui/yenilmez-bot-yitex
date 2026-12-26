@@ -1,202 +1,394 @@
-import base64
+import json
 import chess
-import chess.svg
 from engine import YitexChessEngine
 import streamlit as st
+import streamlit.components.v1 as components
 
 st.set_page_config(
     page_title="yenilmez-bot-yitex",
     page_icon="♟️",
-    layout="wide",
+    layout="centered",
 )
 
-# Fütüristik CSS Tasarımı
+# Tamamen siyah arka plan ve sade görünüm
 st.markdown(
     """
     <style>
-    .stApp {
-        background: radial-gradient(circle at top right, #0f172a, #020617 70%);
-        color: #e2e8f0;
+    .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+        background-color: #000000 !important;
+        color: #f5f5f5 !important;
     }
-    .yitex-title {
-        font-family: 'Courier New', monospace;
-        font-size: 2.6rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 3px;
-        background: linear-gradient(90deg, #00f5ff, #7c3aed, #00f5ff);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        text-shadow: 0 0 25px rgba(0, 245, 255, 0.35);
-        margin-bottom: 0.2rem;
+    .block-container {
+        max-width: 620px;
+        padding-top: 2rem;
+        padding-bottom: 2rem;
     }
-    .yitex-sub {
-        color: #94a3b8;
-        font-family: monospace;
-        font-size: 0.95rem;
+    .start-title {
+        text-align: center;
+        font-size: 1.8rem;
+        font-weight: 700;
         letter-spacing: 1px;
         margin-bottom: 1.5rem;
-    }
-    .glass-card {
-        background: rgba(15, 23, 42, 0.72);
-        border: 1px solid rgba(0, 245, 255, 0.35);
-        border-radius: 16px;
-        padding: 1.2rem;
-        box-shadow: 0 0 25px rgba(0, 245, 255, 0.12);
-        backdrop-filter: blur(10px);
-        margin-bottom: 1rem;
+        color: #ffffff;
     }
     div.stButton > button {
-        background: linear-gradient(90deg, #06b6d4, #7c3aed);
+        width: 100%;
+        background-color: #141414;
         color: #ffffff;
-        border: none;
+        border: 1px solid #333333;
         border-radius: 10px;
-        font-weight: bold;
-        letter-spacing: 1px;
-        padding: 0.55rem 1.2rem;
-        box-shadow: 0 0 15px rgba(6, 182, 212, 0.4);
-        transition: all 0.2s ease-in-out;
+        padding: 0.7rem 1rem;
+        font-size: 1rem;
+        font-weight: 600;
     }
     div.stButton > button:hover {
-        box-shadow: 0 0 25px rgba(124, 58, 237, 0.75);
-        transform: translateY(-1px);
-    }
-    .board-wrapper svg {
-        border-radius: 14px;
-        border: 2px solid rgba(0, 245, 255, 0.6);
-        box-shadow: 0 0 30px rgba(0, 245, 255, 0.25);
-        max-width: 100%;
-        height: auto;
+        background-color: #222222;
+        border-color: #666666;
     }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-
-def render_svg(svg_str: str):
-  b64 = base64.b64encode(svg_str.encode("utf-8")).decode("utf-8")
-  st.markdown(
-      f'<div class="board-wrapper" style="text-align:center;">'
-      f'<img src="data:image/svg+xml;base64,{b64}" width="480"/>'
-      f"</div>",
-      unsafe_allow_html=True,
-  )
-
-
-# Oturum Durumu
+# Oturum değişkenleri
+if "started" not in st.session_state:
+  st.session_state.started = False
+if "player_color" not in st.session_state:
+  st.session_state.player_color = "white"  # "white" veya "black"
 if "board" not in st.session_state:
   st.session_state.board = chess.Board()
-if "history" not in st.session_state:
-  st.session_state.history = []
-if "eval_score" not in st.session_state:
-  st.session_state.eval_score = "0.00"
-if "last_move" not in st.session_state:
-  st.session_state.last_move = None
+if "sound_event" not in st.session_state:
+  st.session_state.sound_event = "none"  # move, capture, check, end, none
+if "last_uci" not in st.session_state:
+  st.session_state.last_uci = ""
 
-board: chess.Board = st.session_state.board
 
-# Başlık
-st.markdown(
-    '<div class="yitex-title">YENİLMEZ-BOT-YITEX</div>', unsafe_allow_html=True
-)
-st.markdown(
-    '<div class="yitex-sub">// NEURAL-STYLE UCI ENGINE • CLOUD DEPLOYED •'
-    " STATUS: ONLINE</div>",
-    unsafe_allow_html=True,
-)
+def play_bot_if_needed(board: chess.Board, player_is_white: bool):
+  bot_turn = (board.turn == chess.BLACK) if player_is_white else (
+      board.turn == chess.WHITE
+  )
+  if not board.is_game_over() and bot_turn:
+    bot = YitexChessEngine(skill_level=20, movetime=0.2)
+    bot_move, _ = bot.get_best_move(board)
+    if bot_move:
+      is_capture = board.is_capture(bot_move)
+      board.push(bot_move)
+      st.session_state.last_uci = bot_move.uci()
+      if board.is_game_over():
+        st.session_state.sound_event = "end"
+      elif board.is_check():
+        st.session_state.sound_event = "check"
+      elif is_capture:
+        st.session_state.sound_event = "capture"
+      else:
+        st.session_state.sound_event = "move"
 
-# Yan Panel (Kontroller)
-with st.sidebar:
-  st.markdown("### ⚙️ Motor Ayarları")
-  skill_level = st.slider("Zeka Seviyesi (Skill Level)", 0, 20, 20)
-  movetime = st.slider("Düşünme Süresi (sn)", 0.05, 1.0, 0.25, step=0.05)
 
-  st.markdown("---")
-  st.markdown(f"**Sıra:** {'Beyaz (Sen)' if board.turn else 'Siyah (YITEX)'}")
-  st.markdown(f"**Analiz Skoru:** `{st.session_state.eval_score}`")
+# 1) GİRİŞ EKRANI: Sadece renk seçimi ve "Oyuna Başla"
+if not st.session_state.started:
+  st.markdown(
+      '<div class="start-title">yenilmez-bot-yitex</div>', unsafe_allow_html=True
+  )
 
-  if st.button("🔄 Yeni Oyun Başlat", use_container_width=True):
+  chosen = st.radio(
+      "Tarafını seç",
+      options=["white", "black"],
+      format_func=lambda x: "Beyaz" if x == "white" else "Siyah",
+      horizontal=True,
+      label_visibility="collapsed",
+  )
+
+  st.markdown("<br>", unsafe_allow_html=True)
+
+  if st.button("Oyuna Başla"):
+    st.session_state.player_color = chosen
     st.session_state.board = chess.Board()
-    st.session_state.history = []
-    st.session_state.eval_score = "0.00"
-    st.session_state.last_move = None
+    st.session_state.last_uci = ""
+    st.session_state.sound_event = "move"
+    st.session_state.started = True
+
+    # Kullanıcı Siyah seçtiyse ilk hamleyi Beyaz olarak bot yapar
+    if chosen == "black":
+      play_bot_if_needed(st.session_state.board, player_is_white=False)
     st.rerun()
 
-# Ana Düzen
-col_board, col_panel = st.columns([1.2, 1])
-
-with col_board:
-  board_svg = chess.svg.board(
-      board=board,
-      lastmove=st.session_state.last_move,
-      colors={
-          "square light": "#1e293b",
-          "square dark": "#0f172a",
-          "square light lastmove": "#0e7490",
-          "square dark lastmove": "#155e75",
-          "margin": "#020617",
-          "coord": "#38bdf8",
-      },
-      size=480,
+# 2) OYUN EKRANI: Odaklanmış siyah ekran ve dokunmatik tahta
+else:
+  board: chess.Board = st.session_state.board
+  player_is_white = st.session_state.player_color == "white"
+  user_turn = (board.turn == chess.WHITE) if player_is_white else (
+      board.turn == chess.BLACK
   )
-  render_svg(board_svg)
 
-with col_panel:
-  st.markdown('<div class="glass-card">', unsafe_allow_html=True)
-  st.markdown("#### 🎮 Hamle Konsolu")
+  # Yasal hamleleri kare bazında haritala (örn. {"e2": ["e4", "e3"]})
+  legal_map: dict[str, list[str]] = {}
+  if user_turn and not board.is_game_over():
+    for m in board.legal_moves:
+      src = chess.square_name(m.from_square)
+      dst = chess.square_name(m.to_square)
+      legal_map.setdefault(src, []).append(dst)
 
-  if board.is_game_over():
-    st.success(f"Oyun Sona Erdi! Sonuç: **{board.result()}**")
-  else:
-    with st.form("move_form", clear_on_submit=True):
-      move_input = st.text_input(
-          "Hamleni Gir (SAN: e4, Nf3 | UCI: e2e4)",
-          placeholder="Örn: e4",
-      )
-      submitted = st.form_submit_button(
-          "HAMLEYİ GÖNDER ⚡", use_container_width=True
-      )
+  # Tahtadaki taşları hazırla
+  pieces: dict[str, str] = {}
+  for sq in chess.SQUARES:
+    piece = board.piece_at(sq)
+    if piece:
+      pieces[chess.square_name(sq)] = piece.symbol()
 
-      if submitted and move_input.strip():
-        raw = move_input.strip()
-        try:
-          try:
-            move = board.parse_san(raw)
-          except ValueError:
-            move = chess.Move.from_uci(raw.lower())
+  # Kullanıcıdan gelen hamleyi URL query param üzerinden al
+  clicked_uci = st.query_params.get("move", "")
+  if clicked_uci and user_turn and not board.is_game_over():
+    try:
+      move = chess.Move.from_uci(clicked_uci.lower())
+      # Terfi gerekiyorsa otomatik Vezir yap
+      if (
+          move not in board.legal_moves
+          and chess.Move.from_uci(clicked_uci.lower() + "q")
+          in board.legal_moves
+      ):
+        move = chess.Move.from_uci(clicked_uci.lower() + "q")
 
-          if move not in board.legal_moves:
-            st.error("Geçersiz hamle! Kurallara uygun bir hamle gir.")
-          else:
-            san_move = board.san(move)
-            board.push(move)
-            st.session_state.history.append(f"Sen: {san_move}")
-            st.session_state.last_move = move
+      if move in board.legal_moves:
+        is_capture = board.is_capture(move)
+        board.push(move)
+        st.session_state.last_uci = move.uci()
+        if board.is_game_over():
+          st.session_state.sound_event = "end"
+        elif board.is_check():
+          st.session_state.sound_event = "check"
+        elif is_capture:
+          st.session_state.sound_event = "capture"
+        else:
+          st.session_state.sound_event = "move"
 
-            if not board.is_game_over():
-              engine = YitexChessEngine(
-                  skill_level=skill_level, movetime=movetime
-              )
-              bot_move, eval_text = engine.get_best_move(board)
-              if bot_move:
-                bot_san = board.san(bot_move)
-                board.push(bot_move)
-                st.session_state.history.append(f"YITEX: {bot_san}")
-                st.session_state.last_move = bot_move
-                st.session_state.eval_score = eval_text
-            st.rerun()
-        except Exception:
-          st.error("Hamle anlaşılamadı. Örnek: `e4`, `Nf3`, `d2d4`.")
+        play_bot_if_needed(board, player_is_white=player_is_white)
+    finally:
+      st.query_params.clear()
+      st.rerun()
+  elif clicked_uci:
+    st.query_params.clear()
 
-  st.markdown("</div>", unsafe_allow_html=True)
+  # Dokunmatik tahta + hafif ses efektleri
+  payload = json.dumps({
+      "pieces": pieces,
+      "legalMap": legal_map,
+      "orientation": st.session_state.player_color,
+      "lastMove": st.session_state.last_uci,
+      "soundEvent": st.session_state.sound_event,
+      "canMove": bool(user_turn and not board.is_game_over()),
+      "isCheck": bool(board.is_check()),
+      "gameOver": bool(board.is_game_over()),
+      "result": board.result() if board.is_game_over() else "",
+  })
 
-  # Hamle Geçmişi
-  st.markdown('<div class="glass-card">', unsafe_allow_html=True)
-  st.markdown("#### 🧾 Sistem Kayıtları (Hamle Geçmişi)")
-  if st.session_state.history:
-    recent = st.session_state.history[-12:]
-    st.code("\n".join(recent), language="text")
-  else:
-    st.caption("Henüz hamle yapılmadı. İlk hamleyi sen başlat.")
-  st.markdown("</div>", unsafe_allow_html=True)
+  # Ses olayını tek sefer çaldıktan sonra sıfırla
+  st.session_state.sound_event = "none"
+
+  html_board = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+      * {{ box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }}
+      html, body {{
+        margin: 0;
+        padding: 0;
+        background: #000000;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-family: system-ui, -apple-system, sans-serif;
+        color: #ffffff;
+      }}
+      .board {{
+        width: min(92vw, 500px);
+        height: min(92vw, 500px);
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        grid-template-rows: repeat(8, 1fr);
+        border: 2px solid #262626;
+        border-radius: 8px;
+        overflow: hidden;
+      }}
+      .sq {{
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: clamp(26px, 6.5vw, 48px);
+        cursor: pointer;
+      }}
+      .light {{ background-color: #d8dee9; color: #111111; }}
+      .dark  {{ background-color: #3b4252; color: #111111; }}
+      .sq.last {{ outline: inset 3px solid rgba(94, 129, 172, 0.9); }}
+      .sq.selected {{ background-color: #88c0d0 !important; }}
+      .sq.target::after {{
+        content: "";
+        width: 28%;
+        height: 28%;
+        border-radius: 50%;
+        background: rgba(16, 185, 129, 0.75);
+      }}
+      .status {{
+        margin-top: 12px;
+        font-size: 0.95rem;
+        color: #b5b5b5;
+        min-height: 22px;
+      }}
+    </style>
+    </head>
+    <body>
+      <div id="board" class="board"></div>
+      <div id="status" class="status"></div>
+
+      <script>
+        const state = {payload};
+        const glyphs = {{
+          "P": "♙", "N": "♘", "B": "♗", "R": "♖", "Q": "♕", "K": "♔",
+          "p": "♟", "n": "♞", "b": "♝", "r": "♜", "q": "♛", "k": "♚"
+        }};
+
+        let audioCtx = null;
+        function playSoftSound(type) {{
+          if (!type || type === "none") return;
+          try {{
+            if (!audioCtx) {{
+              audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }}
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+            if (type === "capture") {{
+              osc.type = "triangle";
+              osc.frequency.setValueAtTime(240, now);
+              osc.frequency.exponentialRampToValueAtTime(110, now + 0.09);
+              gain.gain.setValueAtTime(0.08, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+              osc.start(now); osc.stop(now + 0.095);
+            }} else if (type === "check") {{
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(520, now);
+              osc.frequency.setValueAtTime(660, now + 0.06);
+              gain.gain.setValueAtTime(0.07, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+              osc.start(now); osc.stop(now + 0.145);
+            }} else if (type === "end") {{
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(440, now);
+              osc.frequency.setValueAtTime(330, now + 0.12);
+              gain.gain.setValueAtTime(0.07, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+              osc.start(now); osc.stop(now + 0.26);
+            }} else {{
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(360, now);
+              gain.gain.setValueAtTime(0.05, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+              osc.start(now); osc.stop(now + 0.06);
+            }}
+          }} catch (e) {{}}
+        }}
+
+        let selectedSq = null;
+        let validTargets = [];
+
+        function getSquaresOrder() {{
+          const files = ["a","b","c","d","e","f","g","h"];
+          const ranks = state.orientation === "white"
+            ? ["8","7","6","5","4","3","2","1"]
+            : ["1","2","3","4","5","6","7","8"];
+          const orderedFiles = state.orientation === "white" ? files : [...files].reverse();
+          const list = [];
+          for (let r = 0; r < 8; r++) {{
+            for (let f = 0; f < 8; f++) {{
+              const sq = orderedFiles[f] + ranks[r];
+              const isLight = (r + f) % 2 === 0;
+              list.push({{ sq, isLight }});
+            }}
+          }}
+          return list;
+        }}
+
+        function sendMove(uci) {{
+          playSoftSound("move");
+          const url = new URL(window.parent.location.href);
+          url.searchParams.set("move", uci);
+          window.parent.location.href = url.toString();
+        }}
+
+        function handleSquareTap(sq) {{
+          if (!state.canMove) return;
+
+          if (selectedSq && validTargets.includes(sq)) {{
+            const uci = selectedSq + sq;
+            selectedSq = null;
+            validTargets = [];
+            sendMove(uci);
+            return;
+          }}
+
+          if (state.legalMap[sq] && state.legalMap[sq].length > 0) {{
+            selectedSq = sq;
+            validTargets = state.legalMap[sq];
+            playSoftSound("move");
+            render();
+          }} else {{
+            selectedSq = null;
+            validTargets = [];
+            render();
+          }}
+        }}
+
+        function render() {{
+          const boardEl = document.getElementById("board");
+          boardEl.innerHTML = "";
+          const squares = getSquaresOrder();
+          const lastFrom = state.lastMove ? state.lastMove.slice(0, 2) : "";
+          const lastTo = state.lastMove ? state.lastMove.slice(2, 4) : "";
+
+          for (const item of squares) {{
+            const div = document.createElement("div");
+            div.className = "sq " + (item.isLight ? "light" : "dark");
+            if (item.sq === lastFrom || item.sq === lastTo) div.classList.add("last");
+            if (item.sq === selectedSq) div.classList.add("selected");
+            if (validTargets.includes(item.sq)) div.classList.add("target");
+
+            const p = state.pieces[item.sq];
+            if (p) div.textContent = glyphs[p] || "";
+
+            div.addEventListener("click", () => handleSquareTap(item.sq));
+            boardEl.appendChild(div);
+          }}
+
+          const statusEl = document.getElementById("status");
+          if (state.gameOver) {{
+            statusEl.textContent = "Oyun bitti: " + state.result;
+          }} else if (state.isCheck) {{
+            statusEl.textContent = "Şah!";
+          }} else if (!state.canMove) {{
+            statusEl.textContent = "Hamle hazırlanıyor...";
+          }} else {{
+            statusEl.textContent = "";
+          }}
+        }}
+
+        render();
+        window.addEventListener("load", () => playSoftSound(state.soundEvent), {{ once: true }});
+      </script>
+    </body>
+    </html>
+    """
+
+  components.html(html_board, height=560, scrolling=False)
+
+  if st.button("Yeni Oyun"):
+    st.session_state.started = False
+    st.session_state.board = chess.Board()
+    st.session_state.last_uci = ""
+    st.session_state.sound_event = "none"
+    st.rerun()
