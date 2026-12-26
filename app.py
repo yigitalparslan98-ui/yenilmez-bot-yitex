@@ -1,6 +1,4 @@
-import base64
 import chess
-import chess.svg
 from engine import YitexChessEngine
 import streamlit as st
 import streamlit.components.v1 as components
@@ -19,7 +17,7 @@ st.markdown(
         color: #f1f5f9 !important;
     }
     .block-container {
-        max-width: 560px;
+        max-width: 520px;
         padding-top: 1.2rem;
         padding-bottom: 2rem;
     }
@@ -40,24 +38,11 @@ st.markdown(
         color: #71717a;
         letter-spacing: 0.6px;
     }
-    .board-frame {
-        display: flex;
-        justify-content: center;
-        margin: 0.25rem 0 0.7rem 0;
-    }
-    .board-frame img {
-        border-radius: 14px;
-        border: 1px solid #1e293b;
-        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.9);
-        filter: contrast(0.94) saturate(0.88);
-        max-width: 100%;
-        height: auto;
-    }
     .status-line {
         text-align: center;
-        font-size: 0.95rem;
+        font-size: 0.96rem;
         color: #e2e8f0;
-        margin-bottom: 0.6rem;
+        margin-bottom: 0.65rem;
         min-height: 24px;
     }
     .end-card {
@@ -66,7 +51,7 @@ st.markdown(
         border: 1px solid #272c38;
         border-radius: 14px;
         padding: 1.1rem;
-        margin: 0.6rem 0 0.9rem 0;
+        margin: 0.7rem 0 0.9rem 0;
     }
     .end-title {
         font-size: 1.4rem;
@@ -83,7 +68,7 @@ st.markdown(
         color: #f8fafc;
         border: 1px solid #272b36;
         border-radius: 10px;
-        padding: 0.58rem 0.8rem;
+        padding: 0.6rem 0.85rem;
         font-weight: 600;
         transition: all 0.12s ease;
     }
@@ -91,13 +76,12 @@ st.markdown(
         background-color: #1a1e28;
         border-color: #64748b;
     }
-    /* Tahta kare butonları */
     div[data-testid="stHorizontalBlock"] div.stButton > button {
-        height: 48px;
+        height: 52px;
         padding: 0 !important;
         margin: 0 !important;
-        border-radius: 7px;
-        font-size: 0.92rem;
+        border-radius: 6px;
+        font-size: 1.35rem;
         font-weight: 700;
         line-height: 1;
     }
@@ -249,52 +233,6 @@ def get_game_end_info(board: chess.Board, player_is_white: bool) -> tuple[str, s
   return "Yenildin", f"YITEX oyunu kazandı • Sonuç: {result}"
 
 
-def render_svg_board(
-    board: chess.Board, orientation: chess.Color, last_move, selected_sq
-):
-  fill_squares = {}
-  if selected_sq is not None:
-    fill_squares[selected_sq] = "#7dd3fc77"
-    for m in board.legal_moves:
-      if m.from_square == selected_sq:
-        fill_squares[m.to_square] = (
-            "#86efac99" if board.is_capture(m) else "#86efac66"
-        )
-
-  svg = chess.svg.board(
-      board=board,
-      orientation=orientation,
-      lastmove=last_move,
-      fill=fill_squares,
-      colors={
-          "square light": "#e2e8f0",
-          "square dark": "#475569",
-          "square light lastmove": "#bae6fd",
-          "square dark lastmove": "#0369a1",
-          "margin": "#090d16",
-          "coord": "#94a3b8",
-      },
-      size=430,
-  )
-
-  soft_filter = """
-    <defs>
-      <filter id="softPiece" x="-15%" y="-15%" width="130%" height="130%">
-        <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.35"/>
-      </filter>
-    </defs>
-    """
-  if "<g " in svg:
-    svg = svg.replace("<g ", soft_filter + '<g filter="url(#softPiece)" ', 1)
-
-  b64 = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
-  st.markdown(
-      f'<div class="board-frame"><img src="data:image/svg+xml;base64,{b64}" alt="Satranç Tahtası"/></div>',
-      unsafe_allow_html=True,
-  )
-
-
-# 1) GİRİŞ EKRANI
 if not st.session_state.started:
   st.markdown(
       """
@@ -335,7 +273,6 @@ if not st.session_state.started:
       run_bot_turn(st.session_state.board, player_is_white=False)
     st.rerun()
 
-# 2) OYUN EKRANI
 else:
   board: chess.Board = st.session_state.board
   player_is_white = st.session_state.player_color == "white"
@@ -363,10 +300,6 @@ else:
         f'<div class="status-line">{status_msg}</div>', unsafe_allow_html=True
     )
 
-  render_svg_board(
-      board, orientation, st.session_state.last_move, st.session_state.selected_from
-  )
-
   if board.is_game_over():
     end_title, end_sub = get_game_end_info(board, player_is_white=player_is_white)
     st.markdown(
@@ -379,7 +312,7 @@ else:
         unsafe_allow_html=True,
     )
 
-  elif st.session_state.pending_promo is not None and user_turn:
+  if st.session_state.pending_promo is not None and user_turn:
     from_sq, to_sq = st.session_state.pending_promo
     st.markdown(
         '<div class="status-line">Piyon terfisi — hangi taşa dönüşsün?</div>',
@@ -399,40 +332,46 @@ else:
           commit_user_move(board, promo_move, player_is_white=player_is_white)
           st.rerun()
 
-  # Tahta üzerinde doğrudan kare dokunma matrisi (8x8)
-  elif user_turn:
-    movable_from = {m.from_square for m in board.legal_moves}
-    target_moves_by_to: dict[int, list[chess.Move]] = {}
-    if st.session_state.selected_from is not None:
-      for m in board.legal_moves:
-        if m.from_square == st.session_state.selected_from:
-          target_moves_by_to.setdefault(m.to_square, []).append(m)
+  movable_from = (
+      {m.from_square for m in board.legal_moves}
+      if (user_turn and not board.is_game_over())
+      else set()
+  )
+  target_moves_by_to: dict[int, list[chess.Move]] = {}
+  if (
+      user_turn
+      and not board.is_game_over()
+      and st.session_state.selected_from is not None
+  ):
+    for m in board.legal_moves:
+      if m.from_square == st.session_state.selected_from:
+        target_moves_by_to.setdefault(m.to_square, []).append(m)
 
-    ranks = (
-        list(range(7, -1, -1)) if orientation == chess.WHITE else list(range(8))
-    )
-    files = list(range(8)) if orientation == chess.WHITE else list(range(7, -1, -1))
+  ranks = (
+      list(range(7, -1, -1)) if orientation == chess.WHITE else list(range(8))
+  )
+  files = list(range(8)) if orientation == chess.WHITE else list(range(7, -1, -1))
 
-    for r in ranks:
-      row_cols = st.columns(8, gap="small")
-      for c_idx, f in enumerate(files):
-        sq = chess.square(f, r)
-        piece = board.piece_at(sq)
-        glyph = PIECE_GLYPHS.get(piece.symbol(), "") if piece else ""
+  for r in ranks:
+    row_cols = st.columns(8, gap="small")
+    for c_idx, f in enumerate(files):
+      sq = chess.square(f, r)
+      piece = board.piece_at(sq)
+      glyph = PIECE_GLYPHS.get(piece.symbol(), "") if piece else ""
 
-        if st.session_state.selected_from == sq:
-          cell_label = f"✦{glyph}" if glyph else "✦"
-        elif sq in target_moves_by_to:
-          cell_label = f"•{glyph}" if glyph else "•"
-        elif glyph:
-          cell_label = glyph
-        else:
-          cell_label = " "
+      if st.session_state.selected_from == sq:
+        cell_label = f"✦{glyph}" if glyph else "✦"
+      elif sq in target_moves_by_to:
+        cell_label = f"•{glyph}" if glyph else "•"
+      elif glyph:
+        cell_label = glyph
+      else:
+        cell_label = "·"
 
-        if row_cols[c_idx].button(
-            cell_label, key=f"sq_{sq}", use_container_width=True
-        ):
-          # 1) Seçili taşın hedef karelerinden birine dokunulduysa
+      if row_cols[c_idx].button(
+          cell_label, key=f"sq_{sq}", use_container_width=True
+      ):
+        if user_turn and not board.is_game_over():
           if sq in target_moves_by_to:
             m_list = target_moves_by_to[sq]
             if any(m.promotion is not None for m in m_list):
@@ -445,13 +384,11 @@ else:
                   board, m_list[0], player_is_white=player_is_white
               )
             st.rerun()
-          # 2) Oynatılabilir kendi taşına dokunulduysa
           elif sq in movable_from:
             st.session_state.selected_from = (
                 None if st.session_state.selected_from == sq else sq
             )
             st.rerun()
-          # 3) Boş/geçersiz kareye dokunulduysa seçimi temizle
           else:
             st.session_state.selected_from = None
             st.rerun()
