@@ -19,7 +19,7 @@ st.markdown(
     }
     .block-container {
         max-width: 520px;
-        padding-top: 1.2rem;
+        padding-top: 1.1rem;
         padding-bottom: 2rem;
     }
     .start-hero {
@@ -45,12 +45,19 @@ st.markdown(
         color: #e2e8f0;
         border: 1px solid #283042;
         border-radius: 10px;
-        padding: 0.6rem 0.85rem;
+        padding: 0.58rem 0.85rem;
         font-weight: 600;
     }
     div.stButton > button:hover {
         background-color: #1c2230;
         border-color: #64748b;
+    }
+    div[data-testid="stPopover"] > button {
+        width: 44px !important;
+        height: 44px !important;
+        padding: 0 !important;
+        font-size: 1.2rem !important;
+        border-radius: 10px !important;
     }
     </style>
     """,
@@ -69,8 +76,6 @@ if "sound_event" not in st.session_state:
   st.session_state.sound_event = "none"
 if "bot_error" not in st.session_state:
   st.session_state.bot_error = ""
-if "pending_uci" not in st.session_state:
-  st.session_state.pending_uci = ""
 
 
 def play_bot_move(board: chess.Board, player_is_white: bool):
@@ -132,6 +137,15 @@ def get_end_banner(
   return "Yenildin", f"YITEX oyunu kazandı • Sonuç: {res}"
 
 
+def reset_to_start():
+  st.session_state.started = False
+  st.session_state.board = chess.Board()
+  st.session_state.last_uci = ""
+  st.session_state.bot_error = ""
+  st.session_state.sound_event = "none"
+
+
+# 1) GİRİŞ EKRANI
 if not st.session_state.started:
   st.markdown(
       """
@@ -163,7 +177,6 @@ if not st.session_state.started:
     st.session_state.board = chess.Board()
     st.session_state.last_uci = ""
     st.session_state.bot_error = ""
-    st.session_state.pending_uci = ""
     st.session_state.sound_event = "move"
     st.session_state.started = True
 
@@ -171,14 +184,35 @@ if not st.session_state.started:
       play_bot_move(st.session_state.board, player_is_white=False)
     st.rerun()
 
+# 2) OYUN EKRANI
 else:
+  # Sağ üst açılıp kapanan üç çizgi menü
+  top_left, top_right = st.columns([8, 1])
+  with top_right:
+    with st.popover("☰"):
+      if st.button("Yeni Oyun", key="menu_new_game", use_container_width=True):
+        reset_to_start()
+        st.rerun()
+      if st.button(
+          "Taraf Değiştir", key="menu_swap_side", use_container_width=True
+      ):
+        st.session_state.player_color = (
+            "black" if st.session_state.player_color == "white" else "white"
+        )
+        st.session_state.board = chess.Board()
+        st.session_state.last_uci = ""
+        st.session_state.bot_error = ""
+        st.session_state.sound_event = "move"
+        if st.session_state.player_color == "black":
+          play_bot_move(st.session_state.board, player_is_white=False)
+        st.rerun()
+
   board: chess.Board = st.session_state.board
   player_is_white = st.session_state.player_color == "white"
   user_turn = (board.turn == chess.WHITE) if player_is_white else (
       board.turn == chess.BLACK
   )
 
-  # URL sorgu parametresi ile gelen hamleyi işle
   q_move = st.query_params.get("move", "")
   if q_move and user_turn and not board.is_game_over():
     try:
@@ -528,7 +562,7 @@ else:
           try {{
             const url = new URL(window.parent.location.href);
             url.searchParams.set("move", uci);
-            window.parent.location.assign(url.toString());
+            window.parent.location.replace(url.toString());
           }} catch (e) {{
             window.location.href = "?move=" + encodeURIComponent(uci);
           }}
@@ -625,13 +659,3 @@ else:
     """
 
   components.html(html_board, height=560, scrolling=False)
-
-  if st.button("Yeni Oyun", use_container_width=True):
-    st.session_state.started = False
-    st.session_state.board = chess.Board()
-    st.session_state.last_uci = ""
-    st.session_state.bot_error = ""
-    st.session_state.pending_uci = ""
-    st.session_state.sound_event = "none"
-    st.query_params.clear()
-    st.rerun()
