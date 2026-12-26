@@ -55,10 +55,27 @@ st.markdown(
     }
     .status-line {
         text-align: center;
-        font-size: 0.95rem;
-        color: #cbd5e1;
+        font-size: 0.96rem;
+        color: #e2e8f0;
         margin-bottom: 0.65rem;
         min-height: 24px;
+    }
+    .end-card {
+        text-align: center;
+        background: #0d1017;
+        border: 1px solid #272c38;
+        border-radius: 14px;
+        padding: 1.2rem;
+        margin: 0.7rem 0 1rem 0;
+    }
+    .end-title {
+        font-size: 1.45rem;
+        font-weight: 700;
+        margin-bottom: 0.35rem;
+    }
+    .end-sub {
+        font-size: 0.9rem;
+        color: #94a3b8;
     }
     div.stButton > button {
         width: 100%;
@@ -87,6 +104,8 @@ if "board" not in st.session_state:
   st.session_state.board = chess.Board()
 if "selected_from" not in st.session_state:
   st.session_state.selected_from = None
+if "pending_promo" not in st.session_state:
+  st.session_state.pending_promo = None  # (from_sq, to_sq)
 if "last_move" not in st.session_state:
   st.session_state.last_move = None
 if "sound_event" not in st.session_state:
@@ -172,6 +191,39 @@ def run_bot_turn(board: chess.Board, player_is_white: bool):
     st.session_state.bot_error = f"Stockfish bağlantı hatası: {exc}"
 
 
+def commit_user_move(board: chess.Board, move: chess.Move, player_is_white: bool):
+  is_capture = board.is_capture(move)
+  board.push(move)
+  st.session_state.last_move = move
+  st.session_state.selected_from = None
+  st.session_state.pending_promo = None
+
+  if board.is_game_over():
+    st.session_state.sound_event = "end"
+  elif board.is_check():
+    st.session_state.sound_event = "check"
+  elif is_capture:
+    st.session_state.sound_event = "capture"
+  else:
+    st.session_state.sound_event = "move"
+
+  run_bot_turn(board, player_is_white=player_is_white)
+
+
+def get_game_end_info(board: chess.Board, player_is_white: bool) -> tuple[str, str]:
+  outcome = board.outcome()
+  result = board.result()
+  if outcome is None or outcome.winner is None:
+    return "Berabere", f"Sonuç: {result}"
+
+  player_won = (outcome.winner == chess.WHITE) if player_is_white else (
+      outcome.winner == chess.BLACK
+  )
+  if player_won:
+    return "Kazandın!", f"Sonuç: {result}"
+  return "Yenildin", f"YITEX oyunu kazandı • Sonuç: {result}"
+
+
 def render_svg_board(
     board: chess.Board, orientation: chess.Color, last_move, selected_sq
 ):
@@ -217,6 +269,7 @@ def render_svg_board(
   )
 
 
+# 1) GİRİŞ EKRANI
 if not st.session_state.started:
   st.markdown(
       """
@@ -247,6 +300,7 @@ if not st.session_state.started:
   if st.button("Oyuna Başla", use_container_width=True):
     st.session_state.board = chess.Board()
     st.session_state.selected_from = None
+    st.session_state.pending_promo = None
     st.session_state.last_move = None
     st.session_state.bot_error = ""
     st.session_state.started = True
@@ -256,6 +310,7 @@ if not st.session_state.started:
       run_bot_turn(st.session_state.board, player_is_white=False)
     st.rerun()
 
+# 2) OYUN EKRANI
 else:
   board: chess.Board = st.session_state.board
   player_is_white = st.session_state.player_color == "white"
@@ -272,18 +327,57 @@ else:
     st.error(st.session_state.bot_error)
 
   if board.is_game_over():
-    status_msg = f"Oyun Bitti • Sonuç: {board.result()}"
+    status_msg = ""
   elif board.is_check():
     status_msg = "Şah! • Sıra sende" if user_turn else "Şah! • YITEX düşünüyor..."
   else:
     status_msg = "Sıra sende" if user_turn else "YITEX hamle yapıyor..."
 
-  st.markdown(f'<div class="status-line">{status_msg}</div>', unsafe_allow_html=True)
+  if status_msg:
+    st.markdown(
+        f'<div class="status-line">{status_msg}</div>', unsafe_allow_html=True
+    )
+
   render_svg_board(
       board, orientation, st.session_state.last_move, st.session_state.selected_from
   )
 
-  if user_turn and not board.is_game_over():
+  # Oyun sonu ekranı (Kazanma / Yenilme / Berabere)
+  if board.is_game_over():
+    end_title, end_sub = get_game_end_info(board, player_is_white=player_is_white)
+    st.markdown(
+        f"""
+        <div class="end-card">
+          <div class="end-title">{end_title}</div>
+          <div class="end-sub">{end_sub}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+  # Piyon terfisi seçim ekranı
+  elif st.session_state.pending_promo is not None and user_turn:
+    from_sq, to_sq = st.session_state.pending_promo
+    st.markdown(
+        '<div class="status-line">Piyon terfisi — hangi taşa dönüşsün?</div>',
+        unsafe_allow_html=True,
+    )
+    promo_options = [
+        ("♛ Vezir", chess.QUEEN),
+        ("♜ Kale", chess.ROOK),
+        ("♝ Fil", chess.BISHOP),
+        ("♞ At", chess.KNIGHT),
+    ]
+    p_cols = st.columns(4)
+    for idx, (p_label, p_piece) in enumerate(promo_options):
+      if p_cols[idx].button(p_label, key=f"promo_{p_piece}", use_container_width=True):
+        promo_move = chess.Move(from_sq, to_sq, promotion=p_piece)
+        if promo_move in board.legal_moves:
+          commit_user_move(board, promo_move, player_is_white=player_is_white)
+          st.rerun()
+
+  # Sıra kullanıcıdaysa taş ve hedef kare seçimi
+  elif user_turn:
     movable_squares = sorted(
         {m.from_square for m in board.legal_moves},
         key=lambda sq: chess.square_name(sq),
@@ -296,7 +390,7 @@ else:
       )
 
     selected_name = st.selectbox(
-        "Taş seç",
+        "Taş karesi",
         options=movable_names,
         index=(
             movable_names.index(
@@ -313,42 +407,44 @@ else:
     )
     st.session_state.selected_from = chess.parse_square(selected_name)
 
-    target_moves = [
+    from_moves = [
         m
         for m in board.legal_moves
         if m.from_square == st.session_state.selected_from
     ]
 
-    if target_moves:
-      st.caption("Hedef noktaya / hamleye bas:")
-      cols = st.columns(min(len(target_moves), 4))
-      for idx, move in enumerate(target_moves):
+    # Aynı hedef kareye birden fazla terfi hamlesi varsa tek düğmede topla
+    unique_targets: dict[int, list[chess.Move]] = {}
+    for m in from_moves:
+      unique_targets.setdefault(m.to_square, []).append(m)
+
+    if unique_targets:
+      st.caption("Hedef kare seç:")
+      t_items = list(unique_targets.items())
+      cols = st.columns(min(len(t_items), 4))
+      for idx, (dst_sq, m_list) in enumerate(t_items):
         col = cols[idx % len(cols)]
-        san_label = board.san(move)
-        dst_name = chess.square_name(move.to_square).upper()
-        if col.button(f"• {dst_name} ({san_label})", key=f"move_{move.uci()}"):
-          is_capture = board.is_capture(move)
-          board.push(move)
-          st.session_state.last_move = move
-          st.session_state.selected_from = None
+        dst_name = chess.square_name(dst_sq).upper()
+        has_promo = any(m.promotion is not None for m in m_list)
+        btn_text = f"• {dst_name} (Terfi)" if has_promo else f"• {dst_name}"
 
-          if board.is_game_over():
-            st.session_state.sound_event = "end"
-          elif board.is_check():
-            st.session_state.sound_event = "check"
-          elif is_capture:
-            st.session_state.sound_event = "capture"
+        if col.button(btn_text, key=f"dst_{dst_sq}", use_container_width=True):
+          if has_promo:
+            st.session_state.pending_promo = (
+                st.session_state.selected_from,
+                dst_sq,
+            )
+            st.rerun()
           else:
-            st.session_state.sound_event = "move"
-
-          run_bot_turn(board, player_is_white=player_is_white)
-          st.rerun()
+            commit_user_move(board, m_list[0], player_is_white=player_is_white)
+            st.rerun()
 
   st.markdown("<br>", unsafe_allow_html=True)
   if st.button("Yeni Oyun", use_container_width=True):
     st.session_state.started = False
     st.session_state.board = chess.Board()
     st.session_state.selected_from = None
+    st.session_state.pending_promo = None
     st.session_state.last_move = None
     st.session_state.bot_error = ""
     st.session_state.sound_event = "none"
